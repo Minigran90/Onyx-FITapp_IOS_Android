@@ -1,0 +1,53 @@
+import 'package:uuid/uuid.dart';
+
+class Exercise {
+  final String id;
+  final String name;
+  final int sets;
+  final int reps;
+  final String? muscleGroup;
+  final String? secondaryMuscleGroup;
+
+  Exercise({
+    String? id,
+    required this.name,
+    this.sets = 0,
+    this.reps = 0,
+    this.muscleGroup,
+    this.secondaryMuscleGroup,
+  }) : id = id ?? const Uuid().v4();
+
+  Exercise copyWith({
+    String? name,
+    int? sets,
+    int? reps,
+    String? muscleGroup,
+    String? secondaryMuscleGroup,
+  }) =>
+      Exercise(
+        id: id,
+        name: name ?? this.name,
+        sets: sets ?? this.sets,
+        reps: reps ?? this.reps,
+        muscleGroup: muscleGroup ?? this.muscleGroup,
+        secondaryMuscleGroup: secondaryMuscleGroup ?? this.secondaryMuscleGroup,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'sets': sets,
+        'reps': reps,
+        'muscleGroup': muscleGroup,
+        'secondaryMuscleGroup': secondaryMuscleGroup,
+      };
+
+  factory Exercise.fromJson(Map<String, dynamic> json) => Exercise(
+        id: json['id'] as String? ?? const Uuid().v4(),
+        name: json['name'] as String? ?? '',
+        sets: (json['sets'] as num?)?.toInt() ?? 0,
+        reps: (json['reps'] as num?)?.toInt() ?? 0,
+        muscleGroup: json['muscleGroup'] as String?,
+        secondaryMuscleGroup: json['secondaryMuscleGroup'] as String?,
+      );
+}
