@@ -74,7 +74,11 @@ class WorkoutStatsScreen extends StatelessWidget {
             const Spacer(),
             YellowButton(
               label: 'Done',
-              onPressed: () => context.go('/main_tabs'),
+              onPressed: () async {
+                await context.read<AppRepository>().applyPendingAutomations();
+                if (!context.mounted) return;
+                context.go('/main_tabs');
+              },
             ),
             const SizedBox(height: 24),
           ],

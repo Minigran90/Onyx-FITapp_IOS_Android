@@ -6,6 +6,7 @@ import '../models/exercise.dart';
 import '../models/history_entry.dart';
 import '../models/workout.dart';
 import '../models/workout_set.dart';
+import 'automation_applier.dart';
 import 'local_store.dart';
 
 /// ChangeNotifier hub for auth, profile, exercises, workouts, history, session.
@@ -40,6 +41,10 @@ class AppRepository extends ChangeNotifier {
   int? activeStartTime;
   Map<String, List<WorkoutSet>> activeSets = {};
   Map<String, List<bool>> activeCompleted = {};
+
+  /// Held until Workout Stats Done (Android PendingSessionResult).
+  String? pendingAutomationWorkoutId;
+  Map<String, List<bool>> pendingCompletedSets = {};
 
   void _reload() {
     isFirstLaunch = _store.isFirstLaunch;
@@ -228,6 +233,39 @@ class AppRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> saveWorkoutsList(List<Workout> list) async {
+    workouts = list;
+    await _store.saveWorkouts(list);
+    notifyListeners();
+  }
+
+  /// Apply enabled automations after Workout Stats Done (same timing as Android).
+  Future<void> applyPendingAutomations() async {
+    final workoutId = pendingAutomationWorkoutId;
+    final completed = pendingCompletedSets;
+    pendingAutomationWorkoutId = null;
+    pendingCompletedSets = {};
+    if (workoutId == null || completed.isEmpty) return;
+
+    final workout = workoutById(workoutId);
+    if (workout == null) return;
+
+    final workoutExercises = [
+      for (final id in workout.exerciseIds)
+        if (exerciseById(id) != null) exerciseById(id)!,
+    ];
+
+    final updated = checkAndApplyAutomations(
+      workout: workout,
+      workoutExercises: workoutExercises,
+      completedSetsMap: completed,
+      allWorkouts: workouts,
+      allExercises: exercises,
+      automations: automations,
+    );
+    await saveWorkoutsList(updated);
+  }
+
   // --- Session ---
   Future<void> startSession(Workout workout) async {
     final sets = <String, List<WorkoutSet>>{};
@@ -318,6 +356,12 @@ class AppRepository extends ChangeNotifier {
     if (workout != null) {
       await saveWorkout(workout.copyWith(exerciseSets: Map.from(activeSets)));
     }
+
+    // Keep completion flags for automations on Stats Done (not mid-session).
+    pendingAutomationWorkoutId = id;
+    pendingCompletedSets = {
+      for (final e in activeCompleted.entries) e.key: List<bool>.from(e.value),
+    };
 
     await _store.clearActiveWorkout();
     activeWorkoutId = null;
