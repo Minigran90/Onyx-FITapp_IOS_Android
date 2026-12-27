@@ -1,5 +1,26 @@
 import 'package:uuid/uuid.dart';
 
+const kScopeFullWorkout = 'Full workout';
+const kScopeSelectedExercises = 'Selected exercises';
+const kScopeRemainingExercises = 'Remaining exercises';
+
+/// Maps legacy Czech scopes (and current English) to canonical English keys.
+String normalizeAutomationScope(String scope) {
+  switch (scope) {
+    case 'Celý trénink':
+    case kScopeFullWorkout:
+      return kScopeFullWorkout;
+    case 'Vybrané cviky':
+    case kScopeSelectedExercises:
+      return kScopeSelectedExercises;
+    case 'Zbytek cviků':
+    case kScopeRemainingExercises:
+      return kScopeRemainingExercises;
+    default:
+      return scope;
+  }
+}
+
 class AutomationConfig {
   final String id;
   bool isEnabled;
@@ -25,9 +46,10 @@ class AutomationConfig {
     this.weightToAddBefore = '2',
     this.secondWeightThreshold = '24',
     this.specialWeightToAdd = '3.5',
-    this.selectedScope = 'Celý trénink',
+    String selectedScope = kScopeFullWorkout,
     Set<String>? selectedExerciseIds,
   })  : id = id ?? const Uuid().v4(),
+        selectedScope = normalizeAutomationScope(selectedScope),
         selectedExerciseIds = selectedExerciseIds ?? {};
 
   Map<String, dynamic> toJson() => {
@@ -58,7 +80,9 @@ class AutomationConfig {
         secondWeightThreshold:
             json['secondWeightThreshold'] as String? ?? '24',
         specialWeightToAdd: json['specialWeightToAdd'] as String? ?? '3.5',
-        selectedScope: json['selectedScope'] as String? ?? 'Celý trénink',
+        selectedScope: normalizeAutomationScope(
+          json['selectedScope'] as String? ?? kScopeFullWorkout,
+        ),
         selectedExerciseIds:
             (json['selectedExerciseIds'] as List<dynamic>? ?? [])
                 .map((e) => e.toString())

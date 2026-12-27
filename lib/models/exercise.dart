@@ -7,6 +7,7 @@ class Exercise {
   final int reps;
   final String? muscleGroup;
   final String? secondaryMuscleGroup;
+  final int? restSeconds;
 
   Exercise({
     String? id,
@@ -15,6 +16,7 @@ class Exercise {
     this.reps = 0,
     this.muscleGroup,
     this.secondaryMuscleGroup,
+    this.restSeconds,
   }) : id = id ?? const Uuid().v4();
 
   Exercise copyWith({
@@ -23,6 +25,8 @@ class Exercise {
     int? reps,
     String? muscleGroup,
     String? secondaryMuscleGroup,
+    int? restSeconds,
+    bool clearRestSeconds = false,
   }) =>
       Exercise(
         id: id,
@@ -31,6 +35,7 @@ class Exercise {
         reps: reps ?? this.reps,
         muscleGroup: muscleGroup ?? this.muscleGroup,
         secondaryMuscleGroup: secondaryMuscleGroup ?? this.secondaryMuscleGroup,
+        restSeconds: clearRestSeconds ? null : (restSeconds ?? this.restSeconds),
       );
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +45,7 @@ class Exercise {
         'reps': reps,
         'muscleGroup': muscleGroup,
         'secondaryMuscleGroup': secondaryMuscleGroup,
+        if (restSeconds != null) 'restSeconds': restSeconds,
       };
 
   factory Exercise.fromJson(Map<String, dynamic> json) => Exercise(
@@ -49,5 +55,6 @@ class Exercise {
         reps: (json['reps'] as num?)?.toInt() ?? 0,
         muscleGroup: json['muscleGroup'] as String?,
         secondaryMuscleGroup: json['secondaryMuscleGroup'] as String?,
+        restSeconds: (json['restSeconds'] as num?)?.toInt(),
       );
 }

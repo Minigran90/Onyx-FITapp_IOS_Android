@@ -16,14 +16,29 @@ dependencies:
   uuid: ^4.6.0
   intl: ^0.20.3
   material_ui: ^1.13.0
-
+  flutter_local_notifications: ^23.2.0
+  share_plus: ^13.3.1
+  file_picker: ^13.6.3
+  path_provider: ^2.1.7
+  timezone: ^0.11.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/brand/kozoroh_launcher.png
+  adaptive_icon_background: "#120A05"
+  adaptive_icon_foreground: assets/brand/kozoroh_launcher.png
+  # Larger launcher glyph (lower inset = bigger icon).
+  adaptive_icon_foreground_inset: 8
 
 flutter:
   uses-material-design: true
   assets:
     - assets/muscles/
+    - assets/muscles/all_gray/
     - assets/brand/

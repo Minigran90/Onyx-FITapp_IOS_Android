@@ -36,6 +36,9 @@ class LocalStore {
   static const _kActiveSets = 'active_workout_sets';
   static const _kActiveCompleted = 'active_workout_completed_sets';
   static const _kSort = 'exercise_sort_type';
+  static const _kRest = 'rest_seconds';
+  static const _kWarmupRest = 'warmup_rest_seconds';
+  static const _kBar = 'bar_weight';
 
   // --- Auth / flags ---
   bool get isFirstLaunch => _prefs.getBool(_kFirstLaunch) ?? true;
@@ -191,5 +194,58 @@ class LocalStore {
     await _prefs.remove(_kActiveStart);
     await _prefs.remove(_kActiveSets);
     await _prefs.remove(_kActiveCompleted);
+  }
+
+  int get restSeconds => _prefs.getInt(_kRest) ?? 90;
+  int get warmupRestSeconds => _prefs.getInt(_kWarmupRest) ?? 45;
+  double get barWeight => _prefs.getDouble(_kBar) ?? 20;
+
+  Future<void> saveTrainingSettings({
+    int? restSeconds,
+    int? warmupRestSeconds,
+    double? barWeight,
+  }) async {
+    if (restSeconds != null) await _prefs.setInt(_kRest, restSeconds);
+    if (warmupRestSeconds != null) {
+      await _prefs.setInt(_kWarmupRest, warmupRestSeconds);
+    }
+    if (barWeight != null) await _prefs.setDouble(_kBar, barWeight);
+  }
+
+  Future<void> importBackup(Map<String, dynamic> data) async {
+    Future<void> putString(String key, Object? value) async {
+      if (value == null) return;
+      await _prefs.setString(key, value is String ? value : jsonEncode(value));
+    }
+
+    await putString(_kEmail, data['user_email']);
+    await putString(_kPassword, data['user_password']);
+    await putString(_kName, data['user_name']);
+    await putString(_kWeight, data['user_weight']);
+    await putString(_kHeight, data['user_height']);
+    await putString(_kAge, data['user_age']);
+    await putString(_kGoal, data['fitness_goal']);
+    await putString(_kLevel, data['experience_level']);
+    await putString(_kUnit, data['weight_unit']);
+    await putString(_kSort, data['exercise_sort_type']);
+    await putString(_kExercises, data['exercise_list']);
+    await putString(_kWorkouts, data['workout_list']);
+    await putString(_kHistory, data['history_entries']);
+    await putString(_kAutomations, data['automation_configs']);
+    if (data['is_setup_completed'] is bool) {
+      await _prefs.setBool(_kSetupDone, data['is_setup_completed'] as bool);
+    }
+    if (data['rest_seconds'] is num) {
+      await _prefs.setInt(_kRest, (data['rest_seconds'] as num).toInt());
+    }
+    if (data['warmup_rest_seconds'] is num) {
+      await _prefs.setInt(
+        _kWarmupRest,
+        (data['warmup_rest_seconds'] as num).toInt(),
+      );
+    }
+    if (data['bar_weight'] is num) {
+      await _prefs.setDouble(_kBar, (data['bar_weight'] as num).toDouble());
+    }
   }
 }

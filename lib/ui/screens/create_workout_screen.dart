@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/app_repository.dart';
 import '../../models/workout.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_typography.dart';
 import '../components/gradient_scaffold.dart';
 
 class CreateWorkoutScreen extends StatefulWidget {
@@ -16,10 +17,6 @@ class CreateWorkoutScreen extends StatefulWidget {
 
 class _CreateWorkoutScreenState extends State<CreateWorkoutScreen> {
   final _name = TextEditingController();
-  String? _day;
-  final _selected = <String>{};
-
-  static const _days = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 
   @override
   void dispose() {
@@ -28,17 +25,8 @@ class _CreateWorkoutScreenState extends State<CreateWorkoutScreen> {
   }
 
   Future<void> _save() async {
-    if (_name.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a workout name')),
-      );
-      return;
-    }
-    final w = Workout(
-      name: _name.text.trim(),
-      exerciseIds: _selected.toList(),
-      selectedDay: _day,
-    );
+    if (_name.text.trim().isEmpty) return;
+    final w = Workout(name: _name.text.trim());
     await context.read<AppRepository>().saveWorkout(w);
     if (!mounted) return;
     context.go('/workout_detail/${w.id}?origin=create');
@@ -46,93 +34,92 @@ class _CreateWorkoutScreenState extends State<CreateWorkoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final exercises = context.watch<AppRepository>().exercises;
+    final canSave = _name.text.trim().isNotEmpty;
+
     return GradientScaffold(
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () => context.pop(),
-                  icon: const Icon(Icons.arrow_back, color: AppColors.white),
-                ),
-                const Text('Create Workout',
-                    style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold)),
-              ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              onPressed: () => context.pop(),
+              icon: const Icon(Icons.arrow_back, color: AppColors.white),
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                TextField(
-                  controller: _name,
-                  style: const TextStyle(color: AppColors.white),
-                  decoration: InputDecoration(
-                    hintText: 'Workout name',
-                    hintStyle: const TextStyle(color: AppColors.gray),
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  const Spacer(flex: 2),
+                  Text(
+                    'New workout',
+                    style: AppTypography.headlineLarge.copyWith(
+                      color: AppColors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                const Text('Day', style: TextStyle(color: AppColors.gray)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: _days
-                      .map((d) => ChoiceChip(
-                            label: Text(d),
-                            selected: _day == d,
-                            selectedColor: AppColors.yellow,
-                            labelStyle: TextStyle(
-                              color:
-                                  _day == d ? AppColors.black : AppColors.white,
-                            ),
-                            backgroundColor: AppColors.surface,
-                            onSelected: (_) =>
-                                setState(() => _day = _day == d ? null : d),
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 16),
-                const Text('Exercises',
-                    style: TextStyle(color: AppColors.gray)),
-                const SizedBox(height: 8),
-                if (exercises.isEmpty)
-                  const Text('Add exercises first from the Exercises list.',
-                      style: TextStyle(color: AppColors.gray))
-                else
-                  ...exercises.map(
-                    (e) => CheckboxListTile(
-                      value: _selected.contains(e.id),
-                      activeColor: AppColors.yellow,
-                      checkColor: AppColors.black,
-                      title: Text(e.name,
-                          style: const TextStyle(color: AppColors.white)),
-                      subtitle: Text(e.muscleGroup ?? '',
-                          style: const TextStyle(color: AppColors.gray)),
-                      onChanged: (v) => setState(() {
-                        if (v == true) {
-                          _selected.add(e.id);
-                        } else {
-                          _selected.remove(e.id);
-                        }
-                      }),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Give it a name to get started',
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.gray,
                     ),
                   ),
-                const SizedBox(height: 24),
-                YellowButton(label: 'Create', onPressed: _save),
-              ],
+                  const SizedBox(height: 28),
+                  Container(
+                    height: 58,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: canSave
+                            ? AppColors.yellow.withValues(alpha: 0.55)
+                            : AppColors.outline,
+                        width: 1.2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.yellow.withValues(alpha: 0.08),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: TextField(
+                      controller: _name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      cursorColor: AppColors.yellow,
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        hintText: 'Workout name',
+                        hintStyle: TextStyle(
+                          color: AppColors.gray,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const Spacer(flex: 4),
+                  BigActionButton(
+                    text: 'Create Workout',
+                    textSize: 18,
+                    enabled: canSave,
+                    onPressed: _save,
+                  ),
+                  const SizedBox(height: 32),
+                ],
+              ),
             ),
           ),
         ],

@@ -8,6 +8,7 @@ import '../models/workout.dart';
 import '../models/workout_set.dart';
 import 'automation_applier.dart';
 import 'local_store.dart';
+import 'workout_templates.dart';
 
 /// ChangeNotifier hub for auth, profile, exercises, workouts, history, session.
 class AppRepository extends ChangeNotifier {
@@ -30,6 +31,9 @@ class AppRepository extends ChangeNotifier {
   String? fitnessGoal;
   String? experienceLevel;
   String weightUnit = 'kg';
+  int restSeconds = 90;
+  int warmupRestSeconds = 45;
+  double barWeight = 20;
 
   List<Exercise> exercises = [];
   List<Workout> workouts = [];
@@ -58,6 +62,9 @@ class AppRepository extends ChangeNotifier {
     fitnessGoal = _store.fitnessGoal;
     experienceLevel = _store.experienceLevel;
     weightUnit = _store.weightUnit;
+    restSeconds = _store.restSeconds;
+    warmupRestSeconds = _store.warmupRestSeconds;
+    barWeight = _store.barWeight;
     exercises = _store.loadExercises();
     workouts = _store.loadWorkouts();
     history = _store.loadHistory();
@@ -77,37 +84,13 @@ class AppRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Auth ---
-  Future<String?> signUp(String email, String password) async {
-    if (email.trim().isEmpty || password.length < 4) {
-      return 'Enter a valid email and password (min 4 chars).';
-    }
-    await _store.saveCredentials(email.trim(), password);
-    await _store.setFirstLaunchCompleted();
-    this.email = email.trim();
-    isLoggedIn = true;
-    isFirstLaunch = false;
-    notifyListeners();
-    return null;
-  }
-
-  Future<String?> signIn(String email, String password) async {
-    final storedEmail = _store.email;
-    final storedPass = _store.password;
-    if (storedEmail == null) {
-      // First account on this device: allow create-via-login
-      return signUp(email, password);
-    }
-    if (email.trim() != storedEmail || password != storedPass) {
-      return 'Invalid email or password.';
-    }
+  /// Skip auth — mark session active and leave welcome/first-launch.
+  Future<void> enterApp() async {
     await _store.setLoggedIn(true);
     await _store.setFirstLaunchCompleted();
     isLoggedIn = true;
     isFirstLaunch = false;
-    this.email = email.trim();
     notifyListeners();
-    return null;
   }
 
   Future<void> logout() async {
@@ -174,6 +157,26 @@ class AppRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Alias used by Profile edit sheet (mirrors DataStore `saveProfile`).
+  Future<void> saveProfile({
+    String? name,
+    double? weight,
+    double? height,
+    int? age,
+    String? goal,
+    String? level,
+    String? unit,
+  }) =>
+      updateProfile(
+        name: name,
+        weight: weight,
+        height: height,
+        age: age,
+        goal: goal,
+        level: level,
+        unit: unit,
+      );
+
   // --- Exercises ---
   Future<void> saveExercise(Exercise e) async {
     final i = exercises.indexWhere((x) => x.id == e.id);
@@ -191,6 +194,28 @@ class AppRepository extends ChangeNotifier {
     await _store.saveExercises(exercises);
     notifyListeners();
   }
+
+  Future<void> saveTrainingSettings({
+    int? restSeconds,
+    int? warmupRestSeconds,
+    double? barWeight,
+  }) async {
+    await _store.saveTrainingSettings(
+      restSeconds: restSeconds,
+      warmupRestSeconds: warmupRestSeconds,
+      barWeight: barWeight,
+    );
+    if (restSeconds != null) this.restSeconds = restSeconds;
+    if (warmupRestSeconds != null) this.warmupRestSeconds = warmupRestSeconds;
+    if (barWeight != null) this.barWeight = barWeight;
+    notifyListeners();
+  }
+
+  Future<void> reloadFromStore() async {
+    _reload();
+  }
+
+  LocalStore get store => _store;
 
   Exercise? exerciseById(String id) {
     try {
@@ -210,6 +235,51 @@ class AppRepository extends ChangeNotifier {
     }
     await _store.saveWorkouts(workouts);
     notifyListeners();
+  }
+
+  /// Creates a workout from a template. Reuses exercises by name (case-insensitive)
+  /// and creates any missing ones. Seeds empty-weight sets with template reps.
+  Future<Workout> createWorkoutFromTemplate(WorkoutTemplate template) async {
+    final ids = <String>[];
+    final sets = <String, List<WorkoutSet>>{};
+    var nextExercises = [...exercises];
+
+    for (final te in template.exercises) {
+      final key = te.name.trim().toLowerCase();
+      final existingIndex = nextExercises.indexWhere(
+        (e) => e.name.trim().toLowerCase() == key,
+      );
+      late final Exercise exercise;
+      if (existingIndex >= 0) {
+        exercise = nextExercises[existingIndex];
+      } else {
+        exercise = Exercise(
+          name: te.name,
+          sets: te.sets,
+          reps: te.reps,
+          muscleGroup: te.muscleGroup,
+          secondaryMuscleGroup: te.secondaryMuscleGroup,
+        );
+        nextExercises = [...nextExercises, exercise];
+      }
+      ids.add(exercise.id);
+      sets[exercise.id] = List.generate(
+        te.sets.clamp(1, 12),
+        (_) => WorkoutSet(weight: 0, reps: te.reps),
+      );
+    }
+
+    exercises = nextExercises;
+    await _store.saveExercises(exercises);
+
+    final workout = Workout(
+      name: template.name,
+      exerciseIds: ids,
+      exerciseSets: sets,
+      selectedDay: template.selectedDay,
+    );
+    await saveWorkout(workout);
+    return workout;
   }
 
   Future<void> deleteWorkout(String id) async {
@@ -332,6 +402,7 @@ class AppRepository extends ChangeNotifier {
       for (var i = 0; i < entry.value.length; i++) {
         if (i < done.length && !done[i]) continue;
         final s = entry.value[i];
+        if (s.isWarmup) continue;
         final w = isDumbell ? s.weight * 2 : s.weight;
         totalReps += s.reps;
         totalVolume += w * s.reps;
@@ -394,6 +465,33 @@ class AppRepository extends ChangeNotifier {
     }
     final day = historyForDate(date);
     return day.isEmpty ? null : day.first;
+  }
+
+  HistoryEntry? lastHistoryForWorkout(String workoutId) {
+    final prior = history.where((h) => h.workoutId == workoutId).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    return prior.isEmpty ? null : prior.first;
+  }
+
+  HistoryEntry? previousHistoryEntry(String workoutId, String beforeDate) {
+    final prior = history
+        .where((h) =>
+            h.workoutId == workoutId && h.date.compareTo(beforeDate) < 0)
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    return prior.isEmpty ? null : prior.first;
+  }
+
+  Future<void> deleteHistoryEntry(String date, String? workoutId) async {
+    if (workoutId != null && workoutId.isNotEmpty) {
+      history = history
+          .where((h) => !(h.date == date && h.workoutId == workoutId))
+          .toList();
+    } else {
+      history = history.where((h) => h.date != date).toList();
+    }
+    await _store.saveHistory(history);
+    notifyListeners();
   }
 
   Set<DateTime> get workoutDates {

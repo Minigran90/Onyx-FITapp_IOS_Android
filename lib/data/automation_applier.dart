@@ -54,6 +54,7 @@ List<Workout> checkAndApplyAutomations({
       var completedWithTargetReps = 0;
       for (var i = 0; i < exerciseSets.length; i++) {
         final isCompleted = i < completed.length && completed[i];
+        if (exerciseSets[i].isWarmup) continue;
         if (isCompleted && exerciseSets[i].reps >= targetReps) {
           completedWithTargetReps++;
         }
@@ -97,11 +98,11 @@ Set<String> _targetExerciseIds(
   AutomationConfig automation,
   List<Exercise> workoutExercises,
 ) {
-  switch (automation.selectedScope) {
-    case 'Celý trénink':
+  switch (normalizeAutomationScope(automation.selectedScope)) {
+    case kScopeFullWorkout:
       return workoutExercises.map((e) => e.id).toSet();
-    case 'Vybrané cviky':
-    case 'Zbytek cviků':
+    case kScopeSelectedExercises:
+    case kScopeRemainingExercises:
       return Set<String>.from(automation.selectedExerciseIds);
     default:
       return workoutExercises
@@ -122,7 +123,9 @@ List<Workout> _applyWeightIncrease(
     if (sets == null) return w;
     final updatedSets = [
       for (final set in sets)
-        WorkoutSet(weight: set.weight + weightToAdd, reps: set.reps),
+        set.isWarmup
+            ? set
+            : set.copyWith(weight: set.weight + weightToAdd),
     ];
     final updatedExerciseSets =
         Map<String, List<WorkoutSet>>.from(w.exerciseSets)
@@ -145,15 +148,16 @@ List<Workout> _applyDumbbellWeightChange({
     if (sets == null) return w;
     final updatedSets = [
       for (final set in sets)
-        WorkoutSet(
-          weight: set.weight +
-              (set.weight < weightThreshold
-                  ? weightToAddBefore
-                  : set.weight < weightThreshold + specialWeightToAdd
-                      ? specialWeightToAdd
-                      : weightToAddAfter),
-          reps: set.reps,
-        ),
+        set.isWarmup
+            ? set
+            : set.copyWith(
+                weight: set.weight +
+                    (set.weight < weightThreshold
+                        ? weightToAddBefore
+                        : set.weight < weightThreshold + specialWeightToAdd
+                            ? specialWeightToAdd
+                            : weightToAddAfter),
+              ),
     ];
     final updatedExerciseSets =
         Map<String, List<WorkoutSet>>.from(w.exerciseSets)

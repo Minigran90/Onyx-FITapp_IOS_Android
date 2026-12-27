@@ -18,7 +18,7 @@ This project: `Onyx-FITapp_IOS_Android`
 |---------------|--------------|
 | welcome_screen | `/welcome_screen` |
 | splash_screen | `/splash_screen` |
-| login_screen | `/login_screen` |
+| login_screen | `/login_screen` (local sign-in / sign-up) |
 | setup_screen | `/setup_screen` |
 | main_tabs | `/main_tabs` (4 tabs: Home, Workouts, History, Community) |
 | workout_session/{id} | `/workout_session/:workoutId` |
@@ -29,7 +29,7 @@ This project: `Onyx-FITapp_IOS_Android`
 | create_workout | `/create_workout` |
 | workout_detail/{id}?origin= | `/workout_detail/:workoutId?origin=` |
 | workout_preview/{id} | `/workout_preview/:workoutId` |
-| profile_screen | `/profile_screen` |
+| profile_screen | `/profile_screen` (no FITpin entry) |
 | logic_screen | `/logic_screen` |
 | fitpin_screen | — |
 
@@ -51,16 +51,31 @@ This project: `Onyx-FITapp_IOS_Android`
 | `WorkoutStore` | workouts inside `LocalStore` / `AppRepository` |
 | FirebaseAuthManager | `AppRepository.signIn/signUp/logout` (local credentials) |
 
-## Theme
+## Theme / chrome
 
-`AppColors.kt` → `lib/theme/app_colors.dart`  
-(Black, White, Surface `0xFF1E1E1E`, Gray, Red, Blue, Orange, Yellow, Green, Bronze)
+| Android | Flutter |
+|---------|---------|
+| `AppColors.kt` | `lib/theme/app_colors.dart` |
+| `Type.kt` / AppTypography | `lib/theme/app_typography.dart` |
+| `AppIcons.kt` | `lib/theme/app_icons.dart` |
+| Buttons / sheets / stats / calendar / muscle / progress | `lib/ui/components/*` |
+| BottomHotBar / MainScaffold | `bottom_hot_bar.dart` / `main_scaffold_with_tabs.dart` |
+| Nav slide transitions | `lib/navigation/slide_transitions.dart` |
+
+## Community (local-only)
+
+Same UI skeleton as Android (friends bar, podium, leaderboard).  
+Data = current local user + empty friends / placeholder ranks — **no Firebase friends sync**.
 
 ## Assets
 
-Muscle PNGs copied from Android `res/drawable/*_white.png` → `assets/muscles/`  
-Brand panther → `assets/brand/panter_withoutbackground.png`
+Muscle PNGs → `assets/muscles/`  
+Brand kozoroh → `assets/brand/kozoroh_withoutbackground.png` (launcher + splash/welcome)
 
 ## Session
 
 Manual weight/reps entry only. No pin-assisted reps.
+
+## Migration
+
+One-shot ADB DataStore → SharedPreferences: `tool/migrate_from_legacy_android.py`

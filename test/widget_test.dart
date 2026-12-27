@@ -17,5 +17,6 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('ONYX'), findsWidgets);
+    await tester.pump(const Duration(milliseconds: 1700));
   });
 }

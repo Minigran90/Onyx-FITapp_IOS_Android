@@ -14,10 +14,10 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  final _name = TextEditingController();
-  final _weight = TextEditingController();
-  final _height = TextEditingController();
-  final _age = TextEditingController();
+  late final TextEditingController _name;
+  late final TextEditingController _weight;
+  late final TextEditingController _height;
+  late final TextEditingController _age;
   String _goal = '';
   String _level = '';
   String _unit = 'kg';
@@ -32,6 +32,29 @@ class _SetupScreenState extends State<SetupScreen> {
   static const _levels = ['Beginner', 'Intermediate', 'Advanced'];
 
   @override
+  void initState() {
+    super.initState();
+    final repo = context.read<AppRepository>();
+    _name = TextEditingController(text: repo.userName ?? '');
+    _weight = TextEditingController(
+      text: (repo.weight != null && repo.weight! > 0)
+          ? '${repo.weight}'
+          : '',
+    );
+    _height = TextEditingController(
+      text: (repo.height != null && repo.height! > 0)
+          ? '${repo.height}'
+          : '',
+    );
+    _age = TextEditingController(
+      text: (repo.age != null && repo.age! > 0) ? '${repo.age}' : '',
+    );
+    _goal = repo.fitnessGoal ?? '';
+    _level = repo.experienceLevel ?? '';
+    _unit = repo.weightUnit.isNotEmpty ? repo.weightUnit : 'kg';
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _weight.dispose();
@@ -40,22 +63,28 @@ class _SetupScreenState extends State<SetupScreen> {
     super.dispose();
   }
 
+  bool get _isValid {
+    final w = double.tryParse(_weight.text);
+    final h = double.tryParse(_height.text);
+    final a = int.tryParse(_age.text);
+    return _name.text.trim().isNotEmpty &&
+        w != null &&
+        w > 0 &&
+        h != null &&
+        h > 0 &&
+        a != null &&
+        a > 0 &&
+        _goal.isNotEmpty &&
+        _level.isNotEmpty;
+  }
+
   Future<void> _save() async {
-    final w = double.tryParse(_weight.text) ?? 0;
-    final h = double.tryParse(_height.text) ?? 0;
-    final a = int.tryParse(_age.text) ?? 0;
-    if (_name.text.trim().isEmpty || w <= 0 || h <= 0 || a <= 0 ||
-        _goal.isEmpty || _level.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all fields')),
-      );
-      return;
-    }
+    if (!_isValid) return;
     await context.read<AppRepository>().completeSetup(
           name: _name.text.trim(),
-          weight: w,
-          height: h,
-          age: a,
+          weight: double.parse(_weight.text),
+          height: double.parse(_height.text),
+          age: int.parse(_age.text),
           goal: _goal,
           level: _level,
           unit: _unit,
@@ -68,7 +97,7 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget build(BuildContext context) {
     return GradientScaffold(
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -77,104 +106,255 @@ class _SetupScreenState extends State<SetupScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.white,
-                fontSize: 28,
+                fontSize: 32,
                 fontWeight: FontWeight.w800,
+                height: 1.2,
               ),
             ),
             const SizedBox(height: 8),
             const Text(
               'Help us personalize your fitness journey',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.gray),
-            ),
-            const SizedBox(height: 28),
-            _input(_name, 'Name'),
-            const SizedBox(height: 10),
-            _input(_weight, 'Weight', number: true),
-            const SizedBox(height: 10),
-            _input(_height, 'Height (cm)', number: true),
-            const SizedBox(height: 10),
-            _input(_age, 'Age', number: true),
-            const SizedBox(height: 20),
-            const Text('Goal', style: TextStyle(color: AppColors.gray)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _goals
-                  .map((g) => ChoiceChip(
-                        label: Text(g),
-                        selected: _goal == g,
-                        selectedColor: AppColors.yellow,
-                        labelStyle: TextStyle(
-                          color: _goal == g ? AppColors.black : AppColors.white,
-                        ),
-                        backgroundColor: AppColors.surface,
-                        onSelected: (_) => setState(() => _goal = g),
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: 16),
-            const Text('Experience', style: TextStyle(color: AppColors.gray)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: _levels
-                  .map((l) => ChoiceChip(
-                        label: Text(l),
-                        selected: _level == l,
-                        selectedColor: AppColors.yellow,
-                        labelStyle: TextStyle(
-                          color: _level == l ? AppColors.black : AppColors.white,
-                        ),
-                        backgroundColor: AppColors.surface,
-                        onSelected: (_) => setState(() => _level = l),
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: 16),
-            const Text('Unit', style: TextStyle(color: AppColors.gray)),
-            const SizedBox(height: 8),
-            Row(
-              children: ['kg', 'lbs']
-                  .map((u) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(u),
-                          selected: _unit == u,
-                          selectedColor: AppColors.yellow,
-                          labelStyle: TextStyle(
-                            color: _unit == u ? AppColors.black : AppColors.white,
-                          ),
-                          backgroundColor: AppColors.surface,
-                          onSelected: (_) => setState(() => _unit = u),
-                        ),
-                      ))
-                  .toList(),
+              style: TextStyle(color: AppColors.gray, fontSize: 16),
             ),
             const SizedBox(height: 32),
-            YellowButton(label: 'Continue', onPressed: _save),
+            _ModernInputField(
+              controller: _name,
+              placeholder: 'Username',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            _ModernInputField(
+              controller: _weight,
+              placeholder: 'Enter your weight',
+              unit: _unit,
+              number: true,
+              decimal: true,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            _ModernInputField(
+              controller: _height,
+              placeholder: 'Enter your height',
+              unit: 'cm',
+              number: true,
+              decimal: true,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            _ModernInputField(
+              controller: _age,
+              placeholder: 'Enter your age',
+              unit: 'years',
+              number: true,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Weight Unit',
+              style: TextStyle(
+                color: AppColors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: ['kg', 'lbs'].map((u) {
+                final selected = _unit == u;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: u == 'kg' ? 12 : 0),
+                    child: SizedBox(
+                      height: 50,
+                      child: Material(
+                        color: selected ? AppColors.yellow : AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(() => _unit = u),
+                          child: Center(
+                            child: Text(
+                              u,
+                              style: TextStyle(
+                                color: selected
+                                    ? AppColors.black
+                                    : AppColors.white,
+                                fontSize: 16,
+                                fontWeight: selected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Fitness Goal',
+              style: TextStyle(
+                color: AppColors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ..._goals.map(
+              (g) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _GoalButton(
+                  text: g,
+                  selected: _goal == g,
+                  onTap: () => setState(() => _goal = g),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Experience Level',
+              style: TextStyle(
+                color: AppColors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ..._levels.map(
+              (l) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _GoalButton(
+                  text: l,
+                  selected: _level == l,
+                  onTap: () => setState(() => _level = l),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            if (!_isValid)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text(
+                  'Please fill in all fields to continue',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.red, fontSize: 14),
+                ),
+              ),
+            BigActionButton(
+              text: 'Continue',
+              onPressed: _save,
+              enabled: _isValid,
+              textSize: 18,
+            ),
+            const SizedBox(height: 32),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _input(TextEditingController c, String hint, {bool number = false}) {
-    return TextField(
-      controller: c,
-      keyboardType: number
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      style: const TextStyle(color: AppColors.white),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.gray),
-        filled: true,
-        fillColor: AppColors.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+class _ModernInputField extends StatelessWidget {
+  const _ModernInputField({
+    required this.controller,
+    required this.placeholder,
+    this.unit,
+    this.number = false,
+    this.decimal = false,
+    this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String placeholder;
+  final String? unit;
+  final bool number;
+  final bool decimal;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      alignment: Alignment.centerLeft,
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              keyboardType: number
+                  ? TextInputType.numberWithOptions(decimal: decimal)
+                  : TextInputType.text,
+              style: const TextStyle(color: AppColors.white, fontSize: 16),
+              cursorColor: AppColors.white,
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                hintText: placeholder,
+                hintStyle:
+                    const TextStyle(color: AppColors.gray, fontSize: 16),
+              ),
+            ),
+          ),
+          if (unit != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              unit!,
+              style: const TextStyle(color: AppColors.gray, fontSize: 16),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalButton extends StatelessWidget {
+  const _GoalButton({
+    required this.text,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String text;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 56,
+      width: double.infinity,
+      child: Material(
+        color: selected ? AppColors.surface : AppColors.black,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: selected
+              ? const BorderSide(color: AppColors.yellow, width: 2)
+              : BorderSide.none,
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Center(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: selected ? AppColors.yellow : AppColors.gray,
+                fontSize: 16,
+                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_colors.dart';
 
+export 'onyx_buttons.dart' show YellowButton, BigActionButton, ActionButton;
+
 class GradientScaffold extends StatelessWidget {
   const GradientScaffold({
     super.key,
@@ -9,27 +11,34 @@ class GradientScaffold extends StatelessWidget {
     this.appBar,
     this.floatingActionButton,
     this.bottomNavigationBar,
+    this.extendBodyBehindAppBar = false,
   });
 
   final Widget body;
   final PreferredSizeWidget? appBar;
   final Widget? floatingActionButton;
   final Widget? bottomNavigationBar;
+  final bool extendBodyBehindAppBar;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.black,
-      appBar: appBar,
-      floatingActionButton: floatingActionButton,
-      bottomNavigationBar: bottomNavigationBar,
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.screenGradient),
-        child: SafeArea(child: body),
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppColors.screenGradient),
+      child: Scaffold(
+        backgroundColor: const Color(0x00000000),
+        extendBodyBehindAppBar: extendBodyBehindAppBar || appBar != null,
+        appBar: appBar,
+        floatingActionButton: floatingActionButton,
+        bottomNavigationBar: bottomNavigationBar == null
+            ? null
+            : SafeArea(top: false, child: bottomNavigationBar!),
+        body: SafeArea(child: body),
       ),
     );
   }
 }
+
+enum SurfaceTone { neutral, mint, lime, blue, violet, coral }
 
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
@@ -37,62 +46,56 @@ class SurfaceCard extends StatelessWidget {
     required this.child,
     this.onTap,
     this.padding = const EdgeInsets.all(16),
+    this.borderRadius = 16,
+    this.tone = SurfaceTone.neutral,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsets padding;
+  final double borderRadius;
+  final SurfaceTone tone;
 
   @override
   Widget build(BuildContext context) {
+    final (gradient, border) = switch (tone) {
+      SurfaceTone.mint => (AppColors.mintCardGradient, AppColors.outlineMint),
+      SurfaceTone.lime => (AppColors.limeCardGradient, AppColors.outlineLime),
+      SurfaceTone.blue => (AppColors.blueCardGradient, AppColors.outline),
+      SurfaceTone.violet => (
+          const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF14504A), AppColors.tintViolet],
+          ),
+          AppColors.violet.withValues(alpha: 0.45),
+        ),
+      SurfaceTone.coral => (
+          const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF164A52), AppColors.tintCoral],
+          ),
+          AppColors.coral.withValues(alpha: 0.45),
+        ),
+      SurfaceTone.neutral => (AppColors.cardGradient, AppColors.outline),
+    };
+
     final content = Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(color: border),
       ),
       child: child,
     );
     if (onTap == null) return content;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(borderRadius),
       child: content,
-    );
-  }
-}
-
-class YellowButton extends StatelessWidget {
-  const YellowButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.enabled = true,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
-        onPressed: enabled ? onPressed : null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.yellow,
-          foregroundColor: AppColors.black,
-          disabledBackgroundColor: AppColors.gray,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        ),
-      ),
     );
   }
 }

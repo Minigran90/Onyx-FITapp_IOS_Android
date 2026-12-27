@@ -78,4 +78,40 @@ void main() {
 
     expect(updated.single.exerciseSets['e1']!.first.weight, 50);
   });
+
+  test('warmup sets do not count toward automation targets', () {
+    final ex = Exercise(id: 'e1', name: 'Bench', muscleGroup: 'Chest');
+    final workout = Workout(
+      id: 'w1',
+      name: 'Push',
+      exerciseIds: ['e1'],
+      exerciseSets: {
+        'e1': [
+          const WorkoutSet(weight: 30, reps: 12, kind: SetKind.warmup),
+          const WorkoutSet(weight: 50, reps: 12),
+          const WorkoutSet(weight: 50, reps: 12),
+        ],
+      },
+    );
+    final automation = AutomationConfig(
+      isEnabled: true,
+      automationType: 'autoWeightIncrease',
+      targetSets: '3',
+      targetReps: '12',
+      weightToAdd: '2.5',
+    );
+
+    final updated = checkAndApplyAutomations(
+      workout: workout,
+      workoutExercises: [ex],
+      completedSetsMap: {
+        'e1': [true, true, true],
+      },
+      allWorkouts: [workout],
+      allExercises: [ex],
+      automations: [automation],
+    );
+
+    expect(updated.single.exerciseSets['e1']![1].weight, 50);
+  });
 }
