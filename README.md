@@ -1,6 +1,6 @@
 # Onyx FIT
 
-Local-only gym tracker for Android. Workouts, history, medals, and progressive overload stay on the phone.
+Local-only gym tracker for Android and iPhone. Workouts, history, medals, and progressive overload stay on the phone.
 
 <p>
   <img src="docs/icon.png" alt="Onyx FIT icon" width="96" />
@@ -20,13 +20,28 @@ Local-only gym tracker for Android. Workouts, history, medals, and progressive o
 
 ## Download
 
-1. On the phone, open [Onyx FIT 1.0](https://github.com/Minigran90/Onyx-FITapp_IOS_Android/releases/tag/v1.0.0).
-2. Download `Onyx-FIT-1.0.apk`.
-3. Allow install from this source, then open the file.
+Open [Onyx FIT 1.0](https://github.com/Minigran90/Onyx-FITapp_IOS_Android/releases/tag/v1.0.0).
+
+### Android
+
+1. Download `Onyx-FIT-1.0.apk`.
+2. Allow install from this source, then open the file.
 
 Direct APK: [Onyx-FIT-1.0.apk](https://github.com/Minigran90/Onyx-FITapp_IOS_Android/releases/download/v1.0.0/Onyx-FIT-1.0.apk)
 
-Android 7.0+ (API 24). The 1.0 APK is a sideload build.
+Android 7.0+ (API 24).
+
+### iPhone
+
+1. Download `Onyx-FIT-1.0.ipa`.
+2. Install it with [Sideloadly](https://sideloadly.io/) or AltStore and a free Apple ID.
+3. On the iPhone, trust the developer profile in Settings → General → VPN & Device Management.
+
+Direct IPA: [Onyx-FIT-1.0.ipa](https://github.com/Minigran90/Onyx-FITapp_IOS_Android/releases/download/v1.0.0/Onyx-FIT-1.0.ipa)
+
+iOS 15+. Apple does not allow installing an IPA by tapping it in Safari. A free Apple ID install lasts 7 days, then Sideloadly/AltStore must refresh it.
+
+See [Install](docs/INSTALL.md).
 
 ## Features
 
@@ -44,10 +59,16 @@ flutter pub get
 flutter run
 ```
 
-Release APK:
+Android APK:
 
 ```bash
 flutter build apk --release
+```
+
+iOS must be built on a Mac:
+
+```bash
+flutter build ios --release --no-codesign
 ```
 
 Signing uses `android/key.properties` when that local file exists. Keep the keystore and `key.properties` off GitHub.

@@ -1,0 +1,65 @@
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Precache iOS
+        run: flutter precache --ios
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: CocoaPods if needed
+        run: |
+          if [ -f ios/Podfile ]; then
+            cd ios
+            pod install --repo-update
+          fi
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package IPA
+        run: |
+          test -d build/ios/iphoneos/Runner.app
+          cd build/ios/iphoneos
+          rm -rf Payload Onyx-FIT-1.0.ipa
+          mkdir Payload
+          cp -R Runner.app Payload/Runner.app
+          zip -qry Onyx-FIT-1.0.ipa Payload
+          ls -lh Onyx-FIT-1.0.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Onyx-FIT-1.0-ipa
+          path: build/ios/iphoneos/Onyx-FIT-1.0.ipa
+          if-no-files-found: error
+
+      - name: Attach IPA to GitHub Release
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.0.0 build/ios/iphoneos/Onyx-FIT-1.0.ipa --clobber --repo "$GITHUB_REPOSITORY"
