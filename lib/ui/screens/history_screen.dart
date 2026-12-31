@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_repository.dart';
-import '../../models/exercise.dart';
 import '../../models/history_entry.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
@@ -14,19 +13,14 @@ import '../../theme/app_typography.dart';
 import '../components/calendar_day_cell.dart';
 import '../components/gradient_scaffold.dart';
 import '../components/main_scaffold_with_tabs.dart';
-import '../components/muscle_group_image.dart';
 import '../components/scroll_if_overflow.dart';
 import '../components/stats_card.dart';
-import '../utils/muscle_assets.dart';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({
-    super.key,
-    this.contentOnly = false,
-    this.initialMonth,
-  });
+  const HistoryScreen({super.key, this.contentOnly = false, this.initialMonth});
 
   final bool contentOnly;
+
   /// When set (e.g. from Profile year bars), open on this month.
   final DateTime? initialMonth;
 
@@ -42,32 +36,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   static const _daySpacing = 4.0;
   static const _daysOfWeek = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
-  static const _muscleCatalog = <(String label, String? primary, String? secondary)>[
-    ('Chest', 'Chest', null),
-    ('Abs', 'Abs', null),
-    ('Arms', 'Arms', null),
-    ('Triceps', null, 'Triceps'),
-    ('Lats', null, 'Lats'),
-    ('Trapezius', 'Trapezius', null),
-    ('Lower back', null, 'Lower back'),
-    ('Rhomboids', null, 'Rhomboids'),
-    ('Deltoids', null, 'Shoulders'),
-    ('Deltoids (back)', null, 'Deltoids'),
-    ('Quadriceps', null, 'Quadriceps'),
-    ('Hamstrings', null, 'Hamstrings'),
-    ('Glutes', null, 'Glutes'),
-    ('Calves', null, 'Calves'),
-  ];
-
   @override
   void initState() {
     super.initState();
     final n = DateTime.now();
     final seed = widget.initialMonth;
     _month = DateTime(seed?.year ?? n.year, seed?.month ?? n.month);
-    final sameMonth = seed != null &&
-        seed.year == n.year &&
-        seed.month == n.month;
+    final sameMonth =
+        seed != null && seed.year == n.year && seed.month == n.month;
     _selectedDate = sameMonth || seed == null
         ? DateTime(n.year, n.month, n.day)
         : DateTime(_month.year, _month.month, 1);
@@ -78,13 +54,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final repo = context.watch<AppRepository>();
     final summary = _buildSummary(repo);
     final dateToWorkouts = _dateToWorkoutsMap(repo.history);
-    final workoutDateSet = {
-      for (final d in repo.workoutDates) _dateOnly(d),
-    };
-    final topMuscles =
-        _topMuscleItems(repo, DateTime.now().subtract(const Duration(days: 7)));
+    final workoutDateSet = {for (final d in repo.workoutDates) _dateOnly(d)};
     final selectedKey = DateFormat('yyyy-MM-dd').format(_selectedDate);
-    final selectedWorkouts = dateToWorkouts[selectedKey] ?? const <HistoryEntry>[];
+    final selectedWorkouts =
+        dateToWorkouts[selectedKey] ?? const <HistoryEntry>[];
     final monthDays = _monthDays(_month);
     final weekDaysList = <List<DateTime>>[];
     for (var i = 0; i < monthDays.length; i += 7) {
@@ -99,14 +72,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
         .toList();
     // Avoid DateFormat locale that needs explicit init — use device default.
     final monthTitle = DateFormat.yMMMM().format(_month);
-    final monthStart = DateTime(_month.year, _month.month, 1);
-    final monthEnd = DateTime(_month.year, _month.month + 1, 0);
-    final daysInMonth = monthEnd.day;
-    final trainingDays =
-        _trainingDaysInRange(repo.history, monthStart, monthEnd);
-    final monthVolume = _volumeInRange(repo.history, monthStart, monthEnd);
-    final monthSets = _setsInRange(repo.history, monthStart, monthEnd);
-    final monthPrs = _prsInRange(repo.history, monthStart, monthEnd);
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,14 +109,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              _LastMonthCard(
-                volumeTons: monthVolume / 1000.0,
-                sets: monthSets,
-                prs: monthPrs,
-                daysDone: trainingDays,
-                daysWindow: daysInMonth,
-              ),
-              const SizedBox(height: 18),
               Text(
                 DateFormat.MMMEd().format(_selectedDate),
                 style: AppTypography.titleLarge.copyWith(fontSize: 18),
@@ -160,7 +117,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
               if (selectedWorkouts.isEmpty)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 22,
+                    horizontal: 16,
+                  ),
                   decoration: BoxDecoration(
                     gradient: AppColors.blueCardGradient,
                     borderRadius: BorderRadius.circular(14),
@@ -203,7 +163,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         h.workoutName,
@@ -246,8 +207,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
               const SizedBox(height: 12),
               _AllTimeSummaryGrid(summary: summary, unit: repo.weightUnit),
-              const SizedBox(height: 22),
-              _WeeklySetCounterCard(items: topMuscles),
               const SizedBox(height: 28),
             ],
           ),
@@ -291,14 +250,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ],
         ),
         const SizedBox(height: 4),
-        for (var weekIndex = 0; weekIndex < weekDaysList.length; weekIndex++) ...[
+        for (
+          var weekIndex = 0;
+          weekIndex < weekDaysList.length;
+          weekIndex++
+        ) ...[
           if (weekIndex > 0) const SizedBox(height: _daySpacing),
           Builder(
             builder: (context) {
               final weekDays = weekDaysList[weekIndex];
               final hasWeekBadge = weekBadgeFlags[weekIndex];
               final hasPrev = weekIndex > 0 && weekBadgeFlags[weekIndex - 1];
-              final hasNext = weekIndex < weekBadgeFlags.length - 1 &&
+              final hasNext =
+                  weekIndex < weekBadgeFlags.length - 1 &&
                   weekBadgeFlags[weekIndex + 1];
               final badgeRadius = _cellSize / 2;
               final BorderRadius badgeShape;
@@ -365,172 +329,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ],
     );
   }
-}
-
-class _LastMonthCard extends StatelessWidget {
-  const _LastMonthCard({
-    required this.volumeTons,
-    required this.sets,
-    required this.prs,
-    required this.daysDone,
-    required this.daysWindow,
-  });
-
-  final double volumeTons;
-  final int sets;
-  final int prs;
-  final int daysDone;
-  final int daysWindow;
-
-  String get _volumeLabel {
-    if (volumeTons <= 0) return '0 t';
-    if (volumeTons % 1 == 0) return '${volumeTons.toInt()} t';
-    return '${volumeTons.toStringAsFixed(1)} t';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final window = daysWindow.clamp(1, 90);
-    final progress = (daysDone / window).clamp(0.0, 1.0);
-
-    return SurfaceCard(
-      tone: SurfaceTone.mint,
-      borderRadius: 20,
-      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Last month',
-            style: AppTypography.bodyMedium.copyWith(
-              color: AppColors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    _MonthStatRow(label: 'VOLUME', value: _volumeLabel),
-                    const SizedBox(height: 12),
-                    _MonthStatRow(label: 'SETS', value: '$sets'),
-                    const SizedBox(height: 12),
-                    _MonthStatRow(label: 'PRS', value: '$prs'),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 88,
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: 72,
-                      height: 72,
-                      child: CustomPaint(
-                        painter: _DaysRingPainter(progress: progress),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '$daysDone/$window days',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.gray,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MonthStatRow extends StatelessWidget {
-  const _MonthStatRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.gray,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.6,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              color: AppColors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DaysRingPainter extends CustomPainter {
-  _DaysRingPainter({required this.progress});
-
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = 7.0;
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (math.min(size.width, size.height) - stroke) / 2;
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    final track = Paint()
-      ..color = AppColors.surfaceHigh
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(center, radius, track);
-
-    if (progress <= 0) return;
-
-    final arc = Paint()
-      ..shader = AppColors.accentGradient.createShader(rect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      rect,
-      -math.pi / 2,
-      2 * math.pi * progress.clamp(0.0, 1.0),
-      false,
-      arc,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _DaysRingPainter oldDelegate) =>
-      oldDelegate.progress != progress;
 }
 
 class _CalendarMonthHeader extends StatelessWidget {
@@ -659,220 +457,7 @@ class _AllTimeSummaryGrid extends StatelessWidget {
   }
 }
 
-class _WeeklySetCounterCard extends StatelessWidget {
-  const _WeeklySetCounterCard({required this.items});
-
-  final List<(String label, String? primary, String? secondary, int sets)> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final display = items.isEmpty
-        ? _HistoryScreenState._muscleCatalog
-            .take(6)
-            .map((e) => (e.$1, e.$2, e.$3, 0))
-            .toList()
-        : items;
-
-    final rows = <List<(String, String?, String?, int)>>[];
-    for (var i = 0; i < display.length; i += 3) {
-      rows.add(display.sublist(i, math.min(i + 3, display.length)));
-    }
-
-    return SurfaceCard(
-      tone: SurfaceTone.violet,
-      borderRadius: 16,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Weekly Set Counter',
-            style: TextStyle(
-              color: AppColors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 16),
-          for (final row in rows) ...[
-            Row(
-              children: [
-                for (final item in row)
-                  Expanded(
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: 100,
-                          child: Center(
-                            child: MuscleGroupImageByString(
-                              primary: item.$2,
-                              secondary: item.$3,
-                              fallbackLabel: item.$1,
-                              size: _backLabels.contains(item.$1) ? 100 : 90,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.$1,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.gray,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${item.$4}',
-                          style: const TextStyle(
-                            color: AppColors.yellow,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        _SegmentedPill(segmentCount: item.$4),
-                      ],
-                    ),
-                  ),
-                for (var i = row.length; i < 3; i++)
-                  const Expanded(child: SizedBox.shrink()),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-const _backLabels = {
-  'Triceps',
-  'Lats',
-  'Trapezius',
-  'Lower back',
-  'Rhomboids',
-  'Deltoids (back)',
-};
-
-class _SegmentedPill extends StatelessWidget {
-  const _SegmentedPill({required this.segmentCount});
-
-  final int segmentCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final segments = math.max(1, segmentCount);
-    return SizedBox(
-      width: 70,
-      height: 10,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: Row(
-          children: [
-            for (var i = 0; i < segments; i++) ...[
-              if (i > 0) const SizedBox(width: 1),
-              Expanded(
-                child: ColoredBox(
-                  color: segmentCount > 0 && i < segmentCount
-                      ? AppColors.orange
-                      : AppColors.gray.withValues(alpha: 0.45),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
-DateTime? _parseHistoryDate(String raw) => DateTime.tryParse(raw);
-
-bool _inRange(DateTime date, DateTime start, DateTime end) {
-  return !date.isBefore(start) && !date.isAfter(end);
-}
-
-double _volumeInRange(
-  List<HistoryEntry> history,
-  DateTime start,
-  DateTime end,
-) {
-  var sum = 0.0;
-  for (final h in history) {
-    final date = _parseHistoryDate(h.date);
-    if (date == null || !_inRange(date, start, end)) continue;
-    sum += h.totalVolume;
-  }
-  return sum;
-}
-
-int _setsInRange(
-  List<HistoryEntry> history,
-  DateTime start,
-  DateTime end,
-) {
-  var count = 0;
-  for (final h in history) {
-    final date = _parseHistoryDate(h.date);
-    if (date == null || !_inRange(date, start, end)) continue;
-    for (final sets in h.exerciseSets.values) {
-      count += sets.where((s) => s.isWorking).length;
-    }
-  }
-  return count;
-}
-
-int _trainingDaysInRange(
-  List<HistoryEntry> history,
-  DateTime start,
-  DateTime end,
-) {
-  final days = <String>{};
-  for (final h in history) {
-    final date = _parseHistoryDate(h.date);
-    if (date == null || !_inRange(date, start, end)) continue;
-    days.add(DateFormat('yyyy-MM-dd').format(date));
-  }
-  return days.length;
-}
-
-/// Counts working sets in [start]..[end] whose weight beat the prior max.
-int _prsInRange(
-  List<HistoryEntry> history,
-  DateTime start,
-  DateTime end,
-) {
-  final sorted = [...history]..sort((a, b) {
-      final cmp = a.date.compareTo(b.date);
-      if (cmp != 0) return cmp;
-      return a.workoutId.compareTo(b.workoutId);
-    });
-
-  final best = <String, double>{};
-  var prs = 0;
-  for (final h in sorted) {
-    final date = _parseHistoryDate(h.date);
-    if (date == null) continue;
-    final inWindow = _inRange(date, start, end);
-    h.exerciseSets.forEach((exerciseId, sets) {
-      for (final set in sets) {
-        if (set.isWarmup || set.weight <= 0) continue;
-        final prev = best[exerciseId] ?? 0;
-        if (set.weight > prev) {
-          if (inWindow && prev > 0) prs++;
-          best[exerciseId] = set.weight;
-        }
-      }
-    });
-  }
-  return prs;
-}
 
 List<DateTime> _monthDays(DateTime month) {
   final first = DateTime(month.year, month.month, 1);
@@ -886,7 +471,9 @@ List<DateTime> _monthDays(DateTime month) {
 
   final days = <DateTime>[];
   for (var offset = startOffset; offset >= 1; offset--) {
-    days.add(DateTime(prevMonth.year, prevMonth.month, prevLength - offset + 1));
+    days.add(
+      DateTime(prevMonth.year, prevMonth.month, prevLength - offset + 1),
+    );
   }
   for (var day = 1; day <= length; day++) {
     days.add(DateTime(month.year, month.month, day));
@@ -937,58 +524,6 @@ _HistorySummary _buildSummary(AppRepository repo) {
     totalVolume: volumeSum,
     thisWeekVolume: weekVolume,
   );
-}
-
-List<(String label, String? primary, String? secondary, int sets)> _topMuscleItems(
-  AppRepository repo,
-  DateTime weekAgo,
-) {
-  final exerciseMap = <String, Exercise>{
-    for (final e in repo.exercises) e.id: e,
-  };
-  final counts = <String, int>{
-    for (final m in _HistoryScreenState._muscleCatalog) m.$1: 0,
-  };
-
-  for (final h in repo.history) {
-    final date = DateTime.tryParse(h.date);
-    if (date == null || date.isBefore(_dateOnly(weekAgo))) continue;
-    h.exerciseSets.forEach((exerciseId, sets) {
-      final exercise = exerciseMap[exerciseId];
-      if (exercise == null) return;
-      final label = _muscleLabelFor(exercise);
-      if (label == null) return;
-      counts[label] =
-          (counts[label] ?? 0) + sets.where((s) => s.isWorking).length;
-    });
-  }
-
-  final ranked = _HistoryScreenState._muscleCatalog
-      .map((m) => (m.$1, m.$2, m.$3, counts[m.$1] ?? 0))
-      .toList()
-    ..sort((a, b) => b.$4.compareTo(a.$4));
-  return ranked.take(6).toList();
-}
-
-String? _muscleLabelFor(Exercise exercise) {
-  final secondary = exercise.secondaryMuscleGroup?.trim().toLowerCase();
-  final primary = exercise.muscleGroup?.trim().toLowerCase();
-  for (final m in _HistoryScreenState._muscleCatalog) {
-    final sec = m.$3?.toLowerCase();
-    final pri = m.$2?.toLowerCase();
-    if (sec != null && secondary == sec) return m.$1;
-    if (pri != null && primary == pri) return m.$1;
-  }
-  final asset = MuscleAssets.forExercise(
-    exercise.muscleGroup,
-    exercise.secondaryMuscleGroup,
-  );
-  if (asset == null) return null;
-  for (final m in _HistoryScreenState._muscleCatalog) {
-    final mapped = MuscleAssets.forExercise(m.$2, m.$3);
-    if (mapped == asset) return m.$1;
-  }
-  return null;
 }
 
 String _formatVolumeLifted(double totalVolume, String unit) {

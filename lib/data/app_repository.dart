@@ -325,7 +325,7 @@ class AppRepository extends ChangeNotifier {
         if (exerciseById(id) != null) exerciseById(id)!,
     ];
 
-    final updated = checkAndApplyAutomations(
+    var updated = checkAndApplyAutomations(
       workout: workout,
       workoutExercises: workoutExercises,
       completedSetsMap: completed,
@@ -333,6 +333,16 @@ class AppRepository extends ChangeNotifier {
       allExercises: exercises,
       automations: automations,
     );
+    final hasEnabledIncrease = automations.any(
+      (a) => a.isEnabled && a.automationType == 'autoWeightIncrease',
+    );
+    if (!hasEnabledIncrease) {
+      updated = applyDefaultThreeByTwelveIncrease(
+        workout: workout,
+        completedSetsMap: completed,
+        allWorkouts: updated,
+      );
+    }
     await saveWorkoutsList(updated);
   }
 
@@ -423,10 +433,19 @@ class AppRepository extends ChangeNotifier {
     history = [...history.where((h) => h.key != entry.key), entry];
     await _store.saveHistory(history);
 
-    // Persist last sets into workout template
+    // Persist last sets into workout template. Keep template sets for
+    // exercises skipped in this session so removal stays session-only.
     if (workout != null) {
-      await saveWorkout(workout.copyWith(exerciseSets: Map.from(activeSets)));
+      await saveWorkout(
+        workout.copyWith(
+          exerciseSets: {
+            ...workout.exerciseSets,
+            ...activeSets,
+          },
+        ),
+      );
     }
+    await _propagateWeightsToSameExercises(activeSets, exceptWorkoutId: id);
 
     // Keep completion flags for automations on Stats Done (not mid-session).
     pendingAutomationWorkoutId = id;
@@ -480,6 +499,78 @@ class AppRepository extends ChangeNotifier {
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     return prior.isEmpty ? null : prior.first;
+  }
+
+  /// Last performed sets for this exercise across any workout.
+  List<WorkoutSet> previousSetsForExercise(
+    String exerciseId, {
+    required String beforeOrOnDate,
+    String? excludeWorkoutId,
+  }) {
+    final prior = <HistoryEntry>[];
+    for (final entry in history) {
+      final sets = entry.exerciseSets[exerciseId];
+      if (sets == null || sets.isEmpty) continue;
+      final cmp = entry.date.compareTo(beforeOrOnDate);
+      if (cmp > 0) continue;
+      if (cmp == 0 &&
+          excludeWorkoutId != null &&
+          entry.workoutId == excludeWorkoutId) {
+        continue;
+      }
+      prior.add(entry);
+    }
+    prior.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      if (byDate != 0) return byDate;
+      return history.indexOf(b).compareTo(history.indexOf(a));
+    });
+    if (prior.isEmpty) return const [];
+    return prior.first.exerciseSets[exerciseId] ?? const [];
+  }
+
+  Future<void> _propagateWeightsToSameExercises(
+    Map<String, List<WorkoutSet>> sourceSets, {
+    required String exceptWorkoutId,
+  }) async {
+    var changed = false;
+    final next = <Workout>[];
+    for (final workout in workouts) {
+      if (workout.id == exceptWorkoutId) {
+        next.add(workout);
+        continue;
+      }
+      final updatedSets = Map<String, List<WorkoutSet>>.from(workout.exerciseSets);
+      var touched = false;
+      for (final eid in workout.exerciseIds) {
+        final source = sourceSets[eid];
+        if (source == null || source.isEmpty) continue;
+        final current = List<WorkoutSet>.of(updatedSets[eid] ?? const []);
+        if (current.isEmpty) {
+          updatedSets[eid] = [
+            for (final set in source) set.copyWith(),
+          ];
+        } else {
+          updatedSets[eid] = [
+            for (var i = 0; i < current.length; i++)
+              current[i].copyWith(
+                weight: (i < source.length ? source[i] : source.last).weight,
+              ),
+          ];
+        }
+        touched = true;
+      }
+      if (touched) {
+        changed = true;
+        next.add(workout.copyWith(exerciseSets: updatedSets));
+      } else {
+        next.add(workout);
+      }
+    }
+    if (!changed) return;
+    workouts = next;
+    await _store.saveWorkouts(workouts);
+    notifyListeners();
   }
 
   Future<void> deleteHistoryEntry(String date, String? workoutId) async {

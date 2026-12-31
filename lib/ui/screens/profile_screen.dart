@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_repository.dart';
-import '../../data/backup_service.dart';
 import '../../data/medals.dart';
 import '../../models/history_entry.dart';
 import '../../theme/app_colors.dart';
@@ -15,7 +14,6 @@ import '../components/gradient_scaffold.dart';
 import '../components/main_scaffold_with_tabs.dart';
 import '../components/medal_badge.dart';
 import '../components/scroll_if_overflow.dart';
-import '../components/metric_stat.dart';
 
 /// Mirrors Android `ProfileScreen.kt` (no FITpin / Firebase).
 class ProfileScreen extends StatefulWidget {
@@ -36,12 +34,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : 'User';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
     final streak = _calculateWeeklyStreak(repo.history);
-    final workoutCount = repo.totalWorkouts;
 
     final body = ListView(
       physics: const ScrollIfOverflowPhysics(),
       padding: EdgeInsets.fromLTRB(16, 0, 16, widget.contentOnly ? 140 : 16),
-        children: [
+      children: [
         if (widget.contentOnly) const StatusBarScrollInset(),
         if (widget.contentOnly)
           ScreenHeader(
@@ -136,39 +133,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 18),
-        SurfaceCard(
-          tone: SurfaceTone.lime,
-          borderRadius: 16,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-              MetricStat(
-                value: '$streak',
-                label: 'Streak',
-                valueSize: 22,
-                labelSize: 13,
-                width: 100,
-                height: 64,
-              ),
-              MetricStat(
-                value: '$workoutCount',
-                label: 'Workouts',
-                valueSize: 22,
-                labelSize: 13,
-                width: 100,
-                height: 64,
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 22),
         _MedalsSection(
           medals: evaluateMedals(
             history: repo.history,
             routineCount: repo.workouts.length,
-            onboarded: repo.isSetupCompleted ||
+            onboarded:
+                repo.isSetupCompleted ||
                 (repo.userName?.trim().isNotEmpty == true),
             weightUnit: repo.weightUnit,
             weeklyStreak: streak,
@@ -181,13 +152,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           history: repo.history,
           weightUnit: repo.weightUnit,
           onOpenMonth: (month) {
-            final q =
-                '${month.year}-${month.month.toString().padLeft(2, '0')}';
+            final q = '${month.year}-${month.month.toString().padLeft(2, '0')}';
             context.push('/history_screen?month=$q');
           },
         ),
-        const SizedBox(height: 22),
-        _DataToolsSection(repo: repo),
         const SizedBox(height: 28),
       ],
     );
@@ -261,9 +229,7 @@ class _AvatarPlaceholder extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               initial.toUpperCase(),
-              style: AppTypography.headlineLarge.copyWith(
-                fontSize: size / 3,
-              ),
+              style: AppTypography.headlineLarge.copyWith(fontSize: size / 3),
             ),
           ),
           Positioned(
@@ -278,7 +244,11 @@ class _AvatarPlaceholder extends StatelessWidget {
                 child: const SizedBox(
                   width: 28,
                   height: 28,
-                  child: Icon(AppIcons.cameraAlt, color: AppColors.black, size: 16),
+                  child: Icon(
+                    AppIcons.cameraAlt,
+                    color: AppColors.black,
+                    size: 16,
+                  ),
                 ),
               ),
             ),
@@ -366,11 +336,12 @@ class _BadgePill extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceHigh,
         borderRadius: BorderRadius.circular(50),
-        border: Border.all(
-          color: borderColor ?? AppColors.outline,
-        ),
+        border: Border.all(color: borderColor ?? AppColors.outline),
       ),
-      child: Text(text, style: AppTypography.bodyMedium.copyWith(color: AppColors.white)),
+      child: Text(
+        text,
+        style: AppTypography.bodyMedium.copyWith(color: AppColors.white),
+      ),
     );
   }
 }
@@ -396,7 +367,8 @@ class _EditProfileSheet extends StatefulWidget {
     String height,
     String age,
     String unit,
-  ) onSave;
+  )
+  onSave;
 
   @override
   State<_EditProfileSheet> createState() => _EditProfileSheetState();
@@ -464,7 +436,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             ),
             const SizedBox(height: 6),
             _EditField(label: 'Username', controller: _name),
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
             Text(
               'Body metrics and units',
               style: AppTypography.bodyMedium.copyWith(
@@ -480,8 +452,9 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                     label: 'Weight',
                     controller: _weight,
                     unit: _unit,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -490,8 +463,9 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                     label: 'Height',
                     controller: _height,
                     unit: 'cm',
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                   ),
                 ),
               ],
@@ -632,7 +606,10 @@ class _EditField extends StatelessWidget {
                 ),
               ),
               if (unit != null)
-                Text(unit!, style: AppTypography.bodyMedium.copyWith(fontSize: 14)),
+                Text(
+                  unit!,
+                  style: AppTypography.bodyMedium.copyWith(fontSize: 14),
+                ),
             ],
           ),
         ),
@@ -687,10 +664,12 @@ int _calculateWeeklyStreak(List<HistoryEntry> history) {
   const parts = 3;
   final byWeek = workoutsByWeek(history);
   final now = DateTime.now();
-  var week = DateTime(now.year, now.month, now.day)
-      .subtract(Duration(days: (now.weekday - DateTime.monday) % 7));
-  int countFor(DateTime w) =>
-      byWeek[DateTime(w.year, w.month, w.day)] ?? 0;
+  var week = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).subtract(Duration(days: (now.weekday - DateTime.monday) % 7));
+  int countFor(DateTime w) => byWeek[DateTime(w.year, w.month, w.day)] ?? 0;
   if (countFor(week) < parts) {
     week = week.subtract(const Duration(days: 7));
   }
@@ -717,7 +696,7 @@ class _MedalsSection extends StatelessWidget {
     return _ProfileShelfBox(
       title: 'Medals',
       count: '$earned / ${medals.length}',
-      onMore: () => context.push('/medals_screen'),
+      onTapTitle: () => context.push('/medals_screen'),
       child: SizedBox(
         height: 96,
         child: ListView.separated(
@@ -787,11 +766,32 @@ class _MedalTile extends StatelessWidget {
 }
 
 const _monthInitials = [
-  'J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D',
+  'J',
+  'F',
+  'M',
+  'A',
+  'M',
+  'J',
+  'J',
+  'A',
+  'S',
+  'O',
+  'N',
+  'D',
 ];
 const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 (List<int>, double) _yearHistoryStats(List<HistoryEntry> history) {
@@ -843,17 +843,34 @@ class _HistoryYearSection extends StatelessWidget {
     }
     final bestMonth = months[best] == 0 ? 0 : best + 1;
 
-    return _ProfileShelfBox(
-      title: 'History',
-      count: history.isEmpty ? null : '${history.length}',
-      onMore: history.isEmpty
-          ? null
-          : () => onOpenMonth(DateTime(year, thisMonth)),
+    return SurfaceCard(
+      tone: SurfaceTone.blue,
+      borderRadius: 22,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'History',
+                style: AppTypography.titleLarge.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$year',
+                style: AppTypography.bodyMedium.copyWith(
+                  color: AppColors.gray,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
             children: [
               Expanded(
                 child: _YearStat(
@@ -862,6 +879,7 @@ class _HistoryYearSection extends StatelessWidget {
                   label: 'Workouts',
                 ),
               ),
+              const SizedBox(width: 8),
               Expanded(
                 child: _YearStat(
                   value: lifted.$1,
@@ -869,93 +887,47 @@ class _HistoryYearSection extends StatelessWidget {
                   label: 'Lifted',
                 ),
               ),
+              const SizedBox(width: 8),
               Expanded(
                 child: _YearStat(
                   value: '$monthsTrained',
                   unit: '/12',
-                  label: 'months',
+                  label: 'Months',
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           SizedBox(
-            height: 58,
+            height: 92,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (var m = 1; m <= 12; m++) ...[
-                  if (m > 1) const SizedBox(width: 5),
+                  if (m > 1) const SizedBox(width: 4),
                   Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    child: _MonthBar(
+                      label: _monthInitials[m - 1],
+                      count: months[m - 1],
+                      peak: peak,
+                      current: m == thisMonth,
                       onTap: months[m - 1] > 0
                           ? () => onOpenMonth(DateTime(year, m))
                           : null,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(
-                          begin: 0,
-                          end: months[m - 1] / peak,
-                        ),
-                        duration: Duration(milliseconds: 650 + m * 35),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, v, _) => Container(
-                          height: 6 + 52 * v,
-                          decoration: BoxDecoration(
-                            color: m == thisMonth
-                                ? AppColors.yellow
-                                : (months[m - 1] > 0
-                                    ? AppColors.gray
-                                    : AppColors.surfaceHigh),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              for (var m = 1; m <= 12; m++) ...[
-                if (m > 1) const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    _monthInitials[m - 1],
-                    textAlign: TextAlign.center,
-                    style: AppTypography.bodyMedium.copyWith(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                      color: m == thisMonth ? AppColors.white : AppColors.gray,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
           if (bestMonth > 0) ...[
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Text(
-                  'Best month · ',
-                  style: AppTypography.bodyMedium.copyWith(
-                    fontSize: 12,
-                    color: AppColors.gray,
-                  ),
-                ),
-                Text(
-                  _monthNames[bestMonth - 1],
-                  style: AppTypography.bodyMedium.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.white,
-                  ),
-                ),
-              ],
+            Text(
+              'Best month · ${_monthNames[bestMonth - 1]} · ${months[bestMonth - 1]}',
+              style: AppTypography.bodyMedium.copyWith(
+                fontSize: 12,
+                color: AppColors.gray,
+              ),
             ),
           ],
         ],
@@ -977,64 +949,134 @@ class _YearStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                value,
-                style: AppTypography.headlineLarge.copyWith(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (unit.isNotEmpty)
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: AppColors.black.withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
                 Text(
-                  unit,
-                  style: AppTypography.bodyMedium.copyWith(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.gray,
+                  value,
+                  style: AppTypography.headlineLarge.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-            ],
+                if (unit.isNotEmpty) ...[
+                  const SizedBox(width: 3),
+                  Text(
+                    unit,
+                    style: AppTypography.bodyMedium.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.gray,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label.toUpperCase(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.bodyMedium.copyWith(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.gray,
-            letterSpacing: 0.9,
+          const SizedBox(height: 4),
+          Text(
+            label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.bodyMedium.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: AppColors.gray,
+              letterSpacing: 0.8,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// FitMane-style shelf: content first, title + count + optional See all below.
+class _MonthBar extends StatelessWidget {
+  const _MonthBar({
+    required this.label,
+    required this.count,
+    required this.peak,
+    required this.current,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final int peak;
+  final bool current;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = peak <= 0 ? 0.0 : count / peak;
+    final barColor = current
+        ? AppColors.yellow
+        : (count > 0 ? AppColors.blue : AppColors.surfaceHigh);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: ratio),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) {
+                  return Container(
+                    width: double.infinity,
+                    height: 8 + 58 * v,
+                    decoration: BoxDecoration(
+                      color: barColor,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyMedium.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: current ? AppColors.white : AppColors.gray,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// FitMane-style shelf: content first, title + count below.
 class _ProfileShelfBox extends StatelessWidget {
   const _ProfileShelfBox({
     required this.title,
     required this.child,
     this.count,
-    this.onMore,
+    this.onTapTitle,
   });
 
   final String title;
   final String? count;
-  final VoidCallback? onMore;
+  final VoidCallback? onTapTitle;
   final Widget child;
 
   @override
@@ -1048,227 +1090,33 @@ class _ProfileShelfBox extends StatelessWidget {
         children: [
           child,
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Text(
-                title,
-                style: AppTypography.titleLarge.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (count != null) ...[
-                const SizedBox(width: 8),
+          InkWell(
+            onTap: onTapTitle,
+            borderRadius: BorderRadius.circular(12),
+            child: Row(
+              children: [
                 Text(
-                  count!,
-                  style: AppTypography.bodyMedium.copyWith(
-                    color: AppColors.gray,
-                    fontWeight: FontWeight.w600,
+                  title,
+                  style: AppTypography.titleLarge.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
-          const Spacer(),
-              if (onMore != null)
-                Material(
-                  color: AppColors.surfaceHigh,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    onTap: onMore,
-                    borderRadius: BorderRadius.circular(14),
-                    child: const Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text(
-                        'See all',
-                        style: TextStyle(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
+                if (count != null) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    count!,
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.gray,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DataToolsSection extends StatelessWidget {
-  const _DataToolsSection({required this.repo});
-
-  final AppRepository repo;
-
-  @override
-  Widget build(BuildContext context) {
-    return SurfaceCard(
-      tone: SurfaceTone.blue,
-      borderRadius: 16,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Training & data',
-            style: AppTypography.bodyLarge.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Rest ${repo.restSeconds}s  ·  warmup ${repo.warmupRestSeconds}s  ·  bar ${repo.barWeight.toStringAsFixed(0)} ${repo.weightUnit}',
-            style: AppTypography.bodyMedium.copyWith(color: AppColors.gray),
-          ),
-          const SizedBox(height: 12),
-          _toolButton(context, 'Rest timer settings', () => _editRest(context)),
-          _toolButton(context, 'Export backup', () async {
-            try {
-              await BackupService(repo.store).shareJsonBackup();
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Export failed: $e')),
-                );
-              }
-            }
-          }),
-          _toolButton(context, 'Export history CSV', () async {
-            try {
-              await BackupService(repo.store).shareHistoryCsv();
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('CSV export failed: $e')),
-                );
-              }
-            }
-          }),
-          _toolButton(context, 'Import backup', () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                backgroundColor: AppColors.surface,
-                title: const Text(
-                  'Import backup?',
-                  style: TextStyle(color: AppColors.white),
-                ),
-                content: const Text(
-                  'This replaces workouts, history, and profile data on this phone.',
-                  style: TextStyle(color: AppColors.gray),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Cancel'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Import'),
-                  ),
                 ],
-              ),
-            );
-            if (ok != true) return;
-            try {
-              final imported = await BackupService(repo.store).importFromPicker();
-              if (!imported) return;
-              await repo.reloadFromStore();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Backup imported')),
-                );
-              }
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Import failed: $e')),
-                );
-              }
-            }
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _toolButton(
-    BuildContext context,
-    String label,
-    Future<void> Function() onTap,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: SizedBox(
-        height: 44,
-        child: OutlinedButton(
-          onPressed: onTap,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.white,
-            side: const BorderSide(color: AppColors.outline),
-          ),
-          child: Text(label),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _editRest(BuildContext context) async {
-    final rest = TextEditingController(text: '${repo.restSeconds}');
-    final warmup = TextEditingController(text: '${repo.warmupRestSeconds}');
-    final bar = TextEditingController(text: repo.barWeight.toString());
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text(
-          'Rest & bar',
-          style: TextStyle(color: AppColors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: rest,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppColors.white),
-              decoration: const InputDecoration(labelText: 'Working rest (s)'),
+              ],
             ),
-            TextField(
-              controller: warmup,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppColors.white),
-              decoration: const InputDecoration(labelText: 'Warmup rest (s)'),
-            ),
-            TextField(
-              controller: bar,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: AppColors.white),
-              decoration: const InputDecoration(labelText: 'Bar weight'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save'),
           ),
         ],
       ),
     );
-    if (saved == true) {
-      await repo.saveTrainingSettings(
-        restSeconds: int.tryParse(rest.text.trim()),
-        warmupRestSeconds: int.tryParse(warmup.text.trim()),
-        barWeight: double.tryParse(bar.text.trim().replaceAll(',', '.')),
-      );
-    }
-    rest.dispose();
-    warmup.dispose();
-    bar.dispose();
   }
 }

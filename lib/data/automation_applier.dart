@@ -66,7 +66,19 @@ List<Workout> checkAndApplyAutomations({
       if (type == 'autoWeightIncrease' || type == 'absSettings') {
         final weightToAdd = double.tryParse(automation.weightToAdd);
         if (weightToAdd == null) continue;
-        workouts = _applyWeightIncrease(exerciseId, weightToAdd, workouts);
+        final baseWeight = _qualifyingSetWeight(
+          sets: exerciseSets,
+          completed: completed,
+          minReps: targetReps,
+          needed: targetSets,
+        );
+        if (baseWeight == null) continue;
+        workouts = _applyWeightIncrease(
+          exerciseId,
+          weightToAdd,
+          workouts,
+          baseWeight: baseWeight,
+        );
       } else if (type == 'dumbbellWeightChange') {
         final weightThreshold = double.tryParse(automation.weightThreshold);
         final weightToAddBefore = double.tryParse(automation.weightToAddBefore);
@@ -94,6 +106,36 @@ List<Workout> checkAndApplyAutomations({
   return workouts;
 }
 
+/// Default rule: 3 completed working sets of 12+ reps raise the next weight.
+List<Workout> applyDefaultThreeByTwelveIncrease({
+  required Workout? workout,
+  required Map<String, List<bool>> completedSetsMap,
+  required List<Workout> allWorkouts,
+  double weightToAdd = 2.5,
+}) {
+  if (workout == null) return allWorkouts;
+  var workouts = List<Workout>.from(allWorkouts);
+  for (final exerciseId in workout.exerciseIds) {
+    final sets = workout.exerciseSets[exerciseId];
+    if (sets == null) continue;
+    final completed = completedSetsMap[exerciseId] ?? const <bool>[];
+    final baseWeight = _qualifyingSetWeight(
+      sets: sets,
+      completed: completed,
+      minReps: 12,
+      needed: 3,
+    );
+    if (baseWeight == null) continue;
+    workouts = _applyWeightIncrease(
+      exerciseId,
+      weightToAdd,
+      workouts,
+      baseWeight: baseWeight,
+    );
+  }
+  return workouts;
+}
+
 Set<String> _targetExerciseIds(
   AutomationConfig automation,
   List<Exercise> workoutExercises,
@@ -112,24 +154,42 @@ Set<String> _targetExerciseIds(
   }
 }
 
+double? _qualifyingSetWeight({
+  required List<WorkoutSet> sets,
+  required List<bool> completed,
+  required int minReps,
+  required int needed,
+}) {
+  final weights = <double>[];
+  for (var i = 0; i < sets.length; i++) {
+    if (sets[i].isWarmup) continue;
+    final done = i < completed.length && completed[i];
+    if (done && sets[i].reps >= minReps) {
+      weights.add(sets[i].weight);
+    }
+  }
+  if (weights.length < needed) return null;
+  return weights.last;
+}
+
 List<Workout> _applyWeightIncrease(
   String exerciseId,
   double weightToAdd,
-  List<Workout> allWorkouts,
-) {
+  List<Workout> allWorkouts, {
+  required double baseWeight,
+}) {
+  final nextWeight = baseWeight + weightToAdd;
   return allWorkouts.map((w) {
     if (!w.exerciseIds.contains(exerciseId)) return w;
     final sets = w.exerciseSets[exerciseId];
     if (sets == null) return w;
     final updatedSets = [
       for (final set in sets)
-        set.isWarmup
-            ? set
-            : set.copyWith(weight: set.weight + weightToAdd),
+        set.isWarmup ? set : set.copyWith(weight: nextWeight),
     ];
-    final updatedExerciseSets =
-        Map<String, List<WorkoutSet>>.from(w.exerciseSets)
-          ..[exerciseId] = updatedSets;
+    final updatedExerciseSets = Map<String, List<WorkoutSet>>.from(
+      w.exerciseSets,
+    )..[exerciseId] = updatedSets;
     return w.copyWith(exerciseSets: updatedExerciseSets);
   }).toList();
 }
@@ -151,17 +211,18 @@ List<Workout> _applyDumbbellWeightChange({
         set.isWarmup
             ? set
             : set.copyWith(
-                weight: set.weight +
+                weight:
+                    set.weight +
                     (set.weight < weightThreshold
                         ? weightToAddBefore
                         : set.weight < weightThreshold + specialWeightToAdd
-                            ? specialWeightToAdd
-                            : weightToAddAfter),
+                        ? specialWeightToAdd
+                        : weightToAddAfter),
               ),
     ];
-    final updatedExerciseSets =
-        Map<String, List<WorkoutSet>>.from(w.exerciseSets)
-          ..[exerciseId] = updatedSets;
+    final updatedExerciseSets = Map<String, List<WorkoutSet>>.from(
+      w.exerciseSets,
+    )..[exerciseId] = updatedSets;
     return w.copyWith(exerciseSets: updatedExerciseSets);
   }).toList();
 }

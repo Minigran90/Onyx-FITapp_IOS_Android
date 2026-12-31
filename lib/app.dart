@@ -16,7 +16,7 @@ class OnyxFitApp extends StatefulWidget {
 }
 
 class _OnyxFitAppState extends State<OnyxFitApp> {
-  late final GoRouter _router = createAppRouter(widget.repository);
+  late final GoRouter _router = createAppRouter();
 
   @override
   Widget build(BuildContext context) {

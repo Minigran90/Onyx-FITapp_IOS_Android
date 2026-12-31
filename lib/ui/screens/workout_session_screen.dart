@@ -1,22 +1,18 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/app_repository.dart';
-import '../../data/rest_notifications.dart';
 import '../../models/exercise.dart';
-import '../../models/history_entry.dart';
 import '../../models/workout_set.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/app_typography.dart';
 import '../components/gradient_scaffold.dart';
 import '../components/plate_calculator_sheet.dart';
-import '../components/rest_timer_banner.dart';
 import '../components/simple_bottom_sheet.dart';
 
 /// Manual-only session (no FITpin / BLE) — mirrors Android WorkoutSessionScreen UX.
@@ -30,10 +26,7 @@ class WorkoutSessionScreen extends StatefulWidget {
 }
 
 class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
-  Timer? _timer;
-  int _elapsed = 0;
-  int _restRemaining = 0;
-  DateTime? _restEndsAt;
+  Timer? _persistDebounce;
   Map<String, List<WorkoutSet>> _sets = {};
   Map<String, List<bool>> _done = {};
   late final PageController _pageController;
@@ -57,15 +50,6 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     } else {
       _hydrate();
     }
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      final start = context.read<AppRepository>().activeStartTime;
-      if (start == null) return;
-      setState(() {
-        _elapsed =
-            ((DateTime.now().millisecondsSinceEpoch - start) / 1000).round();
-      });
-      _tickRest();
-    });
   }
 
   void _hydrate() {
@@ -74,7 +58,12 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       for (final e in repo.activeSets.entries) e.key: List.of(e.value),
     };
     _done = {
-      for (final e in repo.activeCompleted.entries) e.key: List.of(e.value),
+      for (final e in _sets.entries)
+        e.key: [
+          for (var i = 0; i < e.value.length; i++)
+            i < (repo.activeCompleted[e.key]?.length ?? 0) &&
+                repo.activeCompleted[e.key]![i],
+        ],
     };
     _hydrated = true;
     setState(() {});
@@ -82,18 +71,12 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    if (_persistDebounce?.isActive ?? false) {
+      _persistDebounce?.cancel();
+      _persist();
+    }
     _pageController.dispose();
     super.dispose();
-  }
-
-  String _fmt(int s) {
-    final h = s ~/ 3600;
-    final m = (s % 3600) ~/ 60;
-    final r = s % 60;
-    return '${h.toString().padLeft(2, '0')}:'
-        '${m.toString().padLeft(2, '0')}:'
-        '${r.toString().padLeft(2, '0')}';
   }
 
   Future<void> _persist() async {
@@ -103,42 +86,57 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         );
   }
 
-  List<String> _exerciseIds(AppRepository repo) {
-    final workout = repo.workoutById(widget.workoutId);
-    return workout?.exerciseIds ?? _sets.keys.toList();
+  void _schedulePersist() {
+    _persistDebounce?.cancel();
+    _persistDebounce = Timer(const Duration(milliseconds: 280), _persist);
   }
 
-  bool _allSetsCompleted(List<String> ids) {
-    if (ids.isEmpty) return false;
-    for (final eid in ids) {
-      final sets = _sets[eid] ?? const [];
-      if (sets.isEmpty) return false;
-      final done = _done[eid] ?? const [];
-      if (done.length != sets.length || done.any((d) => !d)) return false;
+  List<String> _exerciseIds(AppRepository repo) {
+    final workout = repo.workoutById(widget.workoutId);
+    final ids = workout?.exerciseIds ?? _sets.keys.toList();
+    if (!_hydrated) return ids;
+    return [for (final id in ids) if (_sets.containsKey(id)) id];
+  }
+
+  bool _exerciseSetsCompleted(String exerciseId) {
+    final sets = _sets[exerciseId] ?? const <WorkoutSet>[];
+    if (sets.isEmpty) return false;
+    final done = _done[exerciseId] ?? const <bool>[];
+    for (var i = 0; i < sets.length; i++) {
+      if (i >= done.length || !done[i]) return false;
     }
     return true;
   }
 
-  void _maybeAutoOpenSave(List<String> ids) {
-    if (_autoOpenedSave || !_hydrated) return;
-    if (!_allSetsCompleted(ids)) return;
+  bool _isLastExercise(String exerciseId) {
+    final ids = _exerciseIds(context.read<AppRepository>());
+    return ids.isNotEmpty && ids.last == exerciseId;
+  }
+
+  void _maybeAutoOpenSaveForLastExercise(String exerciseId) {
+    if (!_hydrated || !mounted) return;
+    if (!_isLastExercise(exerciseId) || !_exerciseSetsCompleted(exerciseId)) {
+      if (_isLastExercise(exerciseId)) _autoOpenedSave = false;
+      return;
+    }
+    if (_autoOpenedSave) return;
     _autoOpenedSave = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _openSessionSheet();
+      if (!mounted) return;
+      if (!_isLastExercise(exerciseId) || !_exerciseSetsCompleted(exerciseId)) {
+        return;
+      }
+      _openSessionSheet();
     });
   }
 
   Future<void> _finish() async {
-    await _stopRest();
-    if (!mounted) return;
     final entry = await context.read<AppRepository>().finishSession();
     if (!mounted) return;
     context.go('/workout_stats/${entry.workoutId}/${entry.elapsedSeconds}');
   }
 
   Future<void> _discard() async {
-    await _stopRest();
-    if (!mounted) return;
     await context.read<AppRepository>().discardSession();
     if (!mounted) return;
     context.go('/main_tabs');
@@ -163,7 +161,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     );
   }
 
-  void _openExerciseSheet(String exerciseId, Exercise? exercise) {
+  void _openExerciseSheet(String exerciseId) {
     final repo = context.read<AppRepository>();
     final sets = _sets[exerciseId] ?? const <WorkoutSet>[];
     final lastWeight = sets.isEmpty ? 0.0 : sets.last.weight;
@@ -174,21 +172,6 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
         BottomSheetButton(
           text: 'Add/Remove set',
           onClick: () => _openAddRemoveSetSheet(exerciseId),
-          backgroundColor: AppColors.grayRectangle,
-        ),
-        BottomSheetButton(
-          text: 'Add set',
-          onClick: () => _addSet(exerciseId),
-          backgroundColor: AppColors.grayRectangle,
-        ),
-        BottomSheetButton(
-          text: 'Toggle last set warmup',
-          onClick: () => _toggleLastWarmup(exerciseId),
-          backgroundColor: AppColors.grayRectangle,
-        ),
-        BottomSheetButton(
-          text: 'Rest time',
-          onClick: () => _editExerciseRest(exerciseId, exercise),
           backgroundColor: AppColors.grayRectangle,
         ),
         BottomSheetButton(
@@ -204,59 +187,49 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
           backgroundColor: AppColors.grayRectangle,
         ),
         BottomSheetButton(
-          text: 'Remove last set',
-          onClick: () => _removeLastSet(exerciseId),
+          text: 'Remove exercise',
+          onClick: () => _removeExerciseFromSession(exerciseId),
           backgroundColor: AppColors.red,
         ),
       ],
     );
   }
 
-  Future<void> _editExerciseRest(String exerciseId, Exercise? exercise) async {
-    if (exercise == null) return;
+  Future<void> _removeExerciseFromSession(String exerciseId) async {
+    if (!_sets.containsKey(exerciseId)) return;
     final repo = context.read<AppRepository>();
-    final controller = TextEditingController(
-      text: '${exercise.restSeconds ?? repo.restSeconds}',
-    );
-    final seconds = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Rest seconds', style: TextStyle(color: AppColors.white)),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          style: const TextStyle(color: AppColors.white),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(ctx, int.tryParse(controller.text.trim())),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (seconds == null || seconds < 0) return;
-    await repo.saveExercise(exercise.copyWith(restSeconds: seconds));
+    final ids = _exerciseIds(repo);
+    final removedIndex = ids.indexOf(exerciseId);
+    setState(() {
+      _sets.remove(exerciseId);
+      _done.remove(exerciseId);
+      final nextCount = ids.length - 1;
+      if (nextCount <= 0) {
+        _page = 0;
+      } else if (_page > removedIndex) {
+        _page -= 1;
+      } else if (_page >= nextCount) {
+        _page = nextCount - 1;
+      }
+    });
+    if (_pageController.hasClients && ids.length > 1) {
+      _pageController.jumpToPage(_page);
+    }
+    await _persist();
   }
 
   void _openAddRemoveSetSheet(String exerciseId) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceElevated,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: StatefulBuilder(
               builder: (ctx, setLocal) {
                 final count = (_sets[exerciseId] ?? []).length;
@@ -265,65 +238,107 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Add/Remove Set',
-                        style: AppTypography.headlineLarge
-                            .copyWith(fontSize: 22)),
-                    const SizedBox(height: 24),
-                    for (var i = 0; i < display; i++) ...[
-                      if (i > 0) const SizedBox(height: 12),
-                      Material(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: i == 0
-                              ? null
-                              : () async {
-                                  await _removeSetAt(exerciseId, i);
-                                  setLocal(() {});
-                                },
-                          child: Container(
-                            height: 56,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Set ${i + 1}',
-                                    style: AppTypography.bodyLarge
-                                        .copyWith(fontWeight: FontWeight.w500),
-                                  ),
-                                ),
-                                if (i > 0)
-                                  const Icon(AppIcons.close,
-                                      color: AppColors.red, size: 20),
-                              ],
-                            ),
-                          ),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: AppColors.gray.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(99),
                         ),
                       ),
-                    ],
+                    ),
+                    Text(
+                      'Add/Remove Set',
+                      style: AppTypography.titleLarge.copyWith(fontSize: 20),
+                    ),
                     const SizedBox(height: 16),
                     SizedBox(
-                      height: 56,
-                      child: Material(
-                        color: AppColors.blue,
-                        borderRadius: BorderRadius.circular(12),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () async {
-                            await _addSet(exerciseId);
-                            setLocal(() {});
-                          },
-                          child: const Center(
-                            child: Text(
-                              'Add Set',
-                              style: TextStyle(
-                                color: AppColors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
+                      height: mathMin(
+                        display * 52.0 + (display > 1 ? display - 1 : 0),
+                        MediaQuery.sizeOf(ctx).height * 0.45,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.outline),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListView.separated(
+                          itemCount: display,
+                          separatorBuilder: (_, _) => Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.outline.withValues(alpha: 0.55),
+                          ),
+                          itemBuilder: (context, i) {
+                            final canRemove = i > 0;
+                            return Material(
+                              color: const Color(0x00000000),
+                              child: InkWell(
+                                onTap: canRemove
+                                    ? () async {
+                                        await _removeSetAt(exerciseId, i);
+                                        setLocal(() {});
+                                      }
+                                    : null,
+                                child: SizedBox(
+                                  height: 52,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'Set ${i + 1}',
+                                            style: AppTypography.bodyLarge
+                                                .copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        if (canRemove)
+                                          const Icon(
+                                            AppIcons.close,
+                                            color: AppColors.red,
+                                            size: 20,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () async {
+                          await _addSet(exerciseId);
+                          setLocal(() {});
+                        },
+                        child: Container(
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.outline),
+                          ),
+                          child: Text(
+                            'Add set',
+                            style: AppTypography.bodyLarge.copyWith(
+                              color: AppColors.yellow,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -343,41 +358,13 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
     final sets = List<WorkoutSet>.of(_sets[exerciseId] ?? []);
     final done = List<bool>.of(_done[exerciseId] ?? []);
     final last = sets.isNotEmpty ? sets.last : const WorkoutSet(weight: 20, reps: 12);
-    sets.add(WorkoutSet(weight: last.weight, reps: last.reps, kind: last.kind));
+    sets.add(WorkoutSet(weight: last.weight, reps: last.reps));
     done.add(false);
     setState(() {
       _sets[exerciseId] = sets;
       _done[exerciseId] = done;
     });
     await _persist();
-  }
-
-  Future<void> _toggleLastWarmup(String exerciseId) async {
-    final sets = List<WorkoutSet>.of(_sets[exerciseId] ?? []);
-    if (sets.isEmpty) return;
-    final last = sets.last;
-    sets[sets.length - 1] = last.copyWith(
-      kind: last.isWarmup ? SetKind.working : SetKind.warmup,
-    );
-    setState(() => _sets[exerciseId] = sets);
-    await _persist();
-  }
-
-  Future<void> _toggleWarmup(String exerciseId, int index) async {
-    final sets = List<WorkoutSet>.of(_sets[exerciseId] ?? []);
-    if (index < 0 || index >= sets.length) return;
-    final cur = sets[index];
-    sets[index] = cur.copyWith(
-      kind: cur.isWarmup ? SetKind.working : SetKind.warmup,
-    );
-    setState(() => _sets[exerciseId] = sets);
-    await _persist();
-  }
-
-  Future<void> _removeLastSet(String exerciseId) async {
-    final sets = List<WorkoutSet>.of(_sets[exerciseId] ?? []);
-    if (sets.length <= 1) return;
-    await _removeSetAt(exerciseId, sets.length - 1);
   }
 
   Future<void> _removeSetAt(String exerciseId, int index) async {
@@ -391,6 +378,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       _done[exerciseId] = done;
     });
     await _persist();
+    _maybeAutoOpenSaveForLastExercise(exerciseId);
   }
 
   Future<void> _updateSet(
@@ -406,8 +394,8 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       weight: weight ?? cur.weight,
       reps: reps ?? cur.reps,
     );
-    setState(() => _sets[exerciseId] = sets);
-    await _persist();
+    _sets[exerciseId] = sets;
+    _schedulePersist();
   }
 
   Future<void> _applyPrevious(
@@ -421,6 +409,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       weight: previous.weight,
       reps: previous.reps,
     );
+    if (mounted) setState(() {});
   }
 
   Future<void> _toggleDone(String exerciseId, int setIndex) async {
@@ -430,76 +419,17 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       done.add(false);
     }
     if (setIndex < 0 || setIndex >= done.length) return;
-    final becomingDone = !done[setIndex];
-    done[setIndex] = becomingDone;
+    done[setIndex] = !done[setIndex];
     setState(() => _done[exerciseId] = done);
     await _persist();
-    if (becomingDone) {
-      await _startRest(exerciseId, sets[setIndex]);
-    }
-  }
-
-  Future<void> _startRest(String exerciseId, WorkoutSet set) async {
-    final repo = context.read<AppRepository>();
-    final exercise = repo.exerciseById(exerciseId);
-    final seconds = set.isWarmup
-        ? repo.warmupRestSeconds
-        : (exercise?.restSeconds ?? repo.restSeconds);
-    if (seconds <= 0) return;
-    await RestNotifications.instance.requestPermission();
-    _restEndsAt = DateTime.now().add(Duration(seconds: seconds));
-    _restRemaining = seconds;
-    setState(() {});
-    await RestNotifications.instance.scheduleRestDone(Duration(seconds: seconds));
-  }
-
-  void _tickRest() {
-    final ends = _restEndsAt;
-    if (ends == null) return;
-    final left = ends.difference(DateTime.now()).inSeconds;
-    if (left <= 0) {
-      _restEndsAt = null;
-      _restRemaining = 0;
-      RestNotifications.instance.showRestDone();
-      HapticFeedback.heavyImpact();
-      SystemSound.play(SystemSoundType.alert);
-      if (mounted) setState(() {});
-      return;
-    }
-    if (left != _restRemaining && mounted) {
-      setState(() => _restRemaining = left);
-    }
-  }
-
-  Future<void> _addRest() async {
-    final ends = _restEndsAt;
-    if (ends == null) return;
-    _restEndsAt = ends.add(const Duration(seconds: 15));
-    _tickRest();
-    await RestNotifications.instance.scheduleRestDone(
-      _restEndsAt!.difference(DateTime.now()),
-    );
-  }
-
-  Future<void> _stopRest() async {
-    _restEndsAt = null;
-    _restRemaining = 0;
-    await RestNotifications.instance.cancel();
-    if (mounted) setState(() {});
-  }
-
-  HistoryEntry? _previous(AppRepository repo) {
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    return repo.previousHistoryEntry(widget.workoutId, today);
+    _maybeAutoOpenSaveForLastExercise(exerciseId);
   }
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<AppRepository>();
+    final repo = context.read<AppRepository>();
     final ids = _exerciseIds(repo);
-    final previous = _previous(repo);
-    _maybeAutoOpenSave(ids);
-
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -510,22 +440,8 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-              child: _TimerCard(
-                time: _fmt(_elapsed),
-                onSettings: _openSessionSheet,
-              ),
+              child: _TimerCard(onSettings: _openSessionSheet),
             ),
-            if (_restRemaining > 0) ...[
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: RestTimerBanner(
-                  remainingSeconds: _restRemaining,
-                  onSkip: _stopRest,
-                  onAdd: _addRest,
-                ),
-              ),
-            ],
             const SizedBox(height: 12),
             _ExerciseProgressDots(
               ids: ids,
@@ -551,24 +467,43 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
                         final ex = repo.exerciseById(eid);
                         final sets = _sets[eid] ?? const <WorkoutSet>[];
                         final done = _done[eid] ?? const <bool>[];
-                        final prevSets =
-                            previous?.exerciseSets[eid] ?? const <WorkoutSet>[];
+                        final prevSets = repo.previousSetsForExercise(
+                          eid,
+                          beforeOrOnDate: today,
+                          excludeWorkoutId: widget.workoutId,
+                        );
                         return Padding(
                           padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
-                          child: _SessionExerciseCard(
-                            exercise: ex,
-                            exerciseId: eid,
-                            sets: sets,
-                            done: done,
-                            previousSets: prevSets,
-                            highlighted: page == _page,
-                            onSettings: () => _openExerciseSheet(eid, ex),
-                            onUpdateSet: (i, w, r) =>
-                                _updateSet(eid, i, weight: w, reps: r),
-                            onToggleDone: (i) => _toggleDone(eid, i),
-                            onToggleWarmup: (i) => _toggleWarmup(eid, i),
-                            onApplyPrevious: (i, prev) =>
-                                _applyPrevious(eid, i, prev),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final needed =
+                                  _SessionExerciseCard.heightFor(sets.length);
+                              final overflow = needed > constraints.maxHeight;
+                              return Align(
+                                alignment: Alignment.topCenter,
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  height: overflow
+                                      ? constraints.maxHeight
+                                      : needed,
+                                  child: _SessionExerciseCard(
+                                    exercise: ex,
+                                    exerciseId: eid,
+                                    sets: sets,
+                                    done: done,
+                                    previousSets: prevSets,
+                                    highlighted: page == _page,
+                                    expandSets: overflow,
+                                    onSettings: () => _openExerciseSheet(eid),
+                                    onUpdateSet: (i, w, r) =>
+                                        _updateSet(eid, i, weight: w, reps: r),
+                                    onToggleDone: (i) => _toggleDone(eid, i),
+                                    onApplyPrevious: (i, prev) =>
+                                        _applyPrevious(eid, i, prev),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         );
                       },
@@ -581,45 +516,77 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
   }
 }
 
-class _TimerCard extends StatelessWidget {
-  const _TimerCard({required this.time, required this.onSettings});
+double mathMin(double a, double b) => a < b ? a : b;
 
-  final String time;
+class _TimerCard extends StatefulWidget {
+  const _TimerCard({required this.onSettings});
+
   final VoidCallback onSettings;
 
   @override
+  State<_TimerCard> createState() => _TimerCardState();
+}
+
+class _TimerCardState extends State<_TimerCard> {
+  Timer? _timer;
+  int _elapsed = 0;
+
+  String _fmt(int s) {
+    final h = s ~/ 3600;
+    final m = (s % 3600) ~/ 60;
+    final r = s % 60;
+    return '${h.toString().padLeft(2, '0')}:'
+        '${m.toString().padLeft(2, '0')}:'
+        '${r.toString().padLeft(2, '0')}';
+  }
+
+  void _tick() {
+    final start = context.read<AppRepository>().activeStartTime;
+    if (start == null) return;
+    final next =
+        ((DateTime.now().millisecondsSinceEpoch - start) / 1000).round();
+    if (next != _elapsed && mounted) setState(() => _elapsed = next);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tick();
+    });
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Row(
         children: [
           const Icon(AppIcons.schedule, color: AppColors.white, size: 22),
           const SizedBox(width: 14),
           Expanded(
             child: Text(
-              time,
+              _fmt(_elapsed),
               style: AppTypography.bodyLarge.copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ),
-          Material(
-            color: AppColors.surface,
+          InkWell(
+            onTap: widget.onSettings,
             borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              onTap: onSettings,
-              borderRadius: BorderRadius.circular(14),
-              child: const SizedBox(
-                width: 40,
-                height: 40,
-                child: Icon(AppIcons.tune, color: AppColors.white),
-              ),
+            child: const SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(AppIcons.tune, color: AppColors.white),
             ),
           ),
         ],
@@ -682,10 +649,10 @@ class _SessionExerciseCard extends StatelessWidget {
     required this.done,
     required this.previousSets,
     required this.highlighted,
+    required this.expandSets,
     required this.onSettings,
     required this.onUpdateSet,
     required this.onToggleDone,
-    required this.onToggleWarmup,
     required this.onApplyPrevious,
   });
 
@@ -695,11 +662,27 @@ class _SessionExerciseCard extends StatelessWidget {
   final List<bool> done;
   final List<WorkoutSet> previousSets;
   final bool highlighted;
+  final bool expandSets;
   final VoidCallback onSettings;
   final void Function(int index, double? weight, int? reps) onUpdateSet;
   final ValueChanged<int> onToggleDone;
-  final ValueChanged<int> onToggleWarmup;
   final void Function(int index, WorkoutSet previous) onApplyPrevious;
+
+  static const _headerHeight = 72.0;
+  static const _setRowHeight = 40.0;
+  static const _dividerHeight = 11.0;
+
+  static double heightFor(int setCount) {
+    final sets = setCount < 1 ? 1 : setCount;
+    return 16 +
+        2 +
+        _headerHeight +
+        8 +
+        22 +
+        sets * _setRowHeight +
+        (sets - 1) * _dividerHeight +
+        8;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -707,97 +690,101 @@ class _SessionExerciseCard extends StatelessWidget {
       duration: const Duration(milliseconds: 280),
       opacity: highlighted ? 1 : 0.7,
       child: Container(
+        width: double.infinity,
         constraints: const BoxConstraints(maxWidth: 500),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.surfaceHigh,
           borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.outline),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
+          mainAxisSize: expandSets ? MainAxisSize.max : MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.grayRectangle,
-                    borderRadius: BorderRadius.circular(12),
+            SizedBox(
+              height: _headerHeight,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: AppColors.grayRectangle,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(AppIcons.fitnessCenter,
+                        color: AppColors.yellow, size: 28),
                   ),
-                  child: const Icon(AppIcons.fitnessCenter,
-                      color: AppColors.yellow, size: 28),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        exercise?.name ?? exerciseId,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyLarge.copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          exercise?.name ?? exerciseId,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyLarge.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Number of sets: ${sets.length}  ·  tap number for warmup',
-                        style: AppTypography.bodyMedium,
-                      ),
-                    ],
+                        Text(
+                          'Number of sets: ${sets.length}',
+                          style: AppTypography.bodyMedium,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  onPressed: onSettings,
-                  icon: const Icon(AppIcons.tune, color: AppColors.white),
-                ),
-              ],
+                  IconButton(
+                    onPressed: onSettings,
+                    icon: const Icon(AppIcons.tune, color: AppColors.white),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 4),
             const _KgRepsHeader(),
             const SizedBox(height: 4),
-            Expanded(
-              child: sets.length > 3
-                  ? ListView.separated(
-                      itemCount: sets.length,
-                      separatorBuilder: (_, _) => const _SetDivider(),
-                      itemBuilder: (context, i) => _SetRow(
-                        index: i,
-                        set: sets[i],
-                        previous: i < previousSets.length ? previousSets[i] : null,
-                        completed: i < done.length && done[i],
-                        onUpdateSet: onUpdateSet,
-                        onToggleDone: onToggleDone,
-                        onToggleWarmup: onToggleWarmup,
-                        onApplyPrevious: onApplyPrevious,
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        for (var i = 0; i < sets.length; i++) ...[
-                          if (i > 0) const _SetDivider(),
-                          _SetRow(
-                            index: i,
-                            set: sets[i],
-                            previous:
-                                i < previousSets.length ? previousSets[i] : null,
-                            completed: i < done.length && done[i],
-                            onUpdateSet: onUpdateSet,
-                            onToggleDone: onToggleDone,
-                            onToggleWarmup: onToggleWarmup,
-                            onApplyPrevious: onApplyPrevious,
-                          ),
-                        ],
-                      ],
-                    ),
-            ),
-            const SizedBox(height: 12),
+            if (expandSets)
+              Expanded(
+                child: ListView.builder(
+                  itemCount: sets.length,
+                  itemBuilder: (context, i) => _setItem(i),
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (var i = 0; i < sets.length; i++) _setItem(i),
+                ],
+              ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _setItem(int i) {
+    return Column(
+      children: [
+        if (i > 0) const _SetDivider(),
+        _SetRow(
+          key: ValueKey('${exerciseId}_$i'),
+          index: i,
+          set: sets[i],
+          previous: i < previousSets.length ? previousSets[i] : null,
+          completed: i < done.length && done[i],
+          onUpdateSet: onUpdateSet,
+          onToggleDone: onToggleDone,
+          onApplyPrevious: onApplyPrevious,
+        ),
+      ],
     );
   }
 }
@@ -858,20 +845,23 @@ class _SetDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Container(height: 2, color: AppColors.surface),
+      child: Container(
+        height: 1,
+        color: AppColors.outline.withValues(alpha: 0.35),
+      ),
     );
   }
 }
 
 class _SetRow extends StatefulWidget {
   const _SetRow({
+    super.key,
     required this.index,
     required this.set,
     required this.previous,
     required this.completed,
     required this.onUpdateSet,
     required this.onToggleDone,
-    required this.onToggleWarmup,
     required this.onApplyPrevious,
   });
 
@@ -881,7 +871,6 @@ class _SetRow extends StatefulWidget {
   final bool completed;
   final void Function(int index, double? weight, int? reps) onUpdateSet;
   final ValueChanged<int> onToggleDone;
-  final ValueChanged<int> onToggleWarmup;
   final void Function(int index, WorkoutSet previous) onApplyPrevious;
 
   @override
@@ -939,23 +928,20 @@ class _SetRowState extends State<_SetRow> {
 
     return Row(
       children: [
-        GestureDetector(
-          onTap: () => widget.onToggleWarmup(widget.index),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: borderColor, width: 2),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              widget.set.isWarmup ? 'W' : '${widget.index + 1}',
-              style: AppTypography.bodyLarge.copyWith(
-                fontWeight: FontWeight.w500,
-                color: widget.set.isWarmup ? AppColors.yellow : AppColors.white,
-              ),
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: borderColor, width: 2),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            '${widget.index + 1}',
+            style: AppTypography.bodyLarge.copyWith(
+              fontWeight: FontWeight.w500,
+              color: AppColors.white,
             ),
           ),
         ),

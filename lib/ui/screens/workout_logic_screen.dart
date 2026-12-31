@@ -32,32 +32,32 @@ class WorkoutLogicScreen extends StatefulWidget {
 
 class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
   String _title(String type) => switch (type) {
-        'dumbbellWeightChange' => 'Dumbbell Weight Change',
-        'absSettings' => 'Special',
-        'ignoreOneKg' => 'Ignore 1 kg Weight',
-        _ => 'Auto Weight Increase',
-      };
+    'dumbbellWeightChange' => 'Dumbbell Weight Change',
+    'absSettings' => 'Special',
+    'ignoreOneKg' => 'Ignore 1 kg Weight',
+    _ => 'Auto Weight Increase',
+  };
 
   String _subtitle(String type) => switch (type) {
-        'dumbbellWeightChange' => 'Stepped increase for dumbbells',
-        'absSettings' => 'Special rule (e.g. abs)',
-        'ignoreOneKg' => '1 kg sets are ignored in stats',
-        _ => 'Automatic weight increase after targets',
-      };
+    'dumbbellWeightChange' => 'Stepped increase for dumbbells',
+    'absSettings' => 'Special rule (e.g. abs)',
+    'ignoreOneKg' => '1 kg sets are ignored in stats',
+    _ => 'Automatic weight increase after targets',
+  };
 
   IconData _icon(String type) => switch (type) {
-        'dumbbellWeightChange' => AppIcons.fitnessCenter,
-        'absSettings' => Icons.star_outline,
-        'ignoreOneKg' => Icons.visibility_off_outlined,
-        _ => Icons.trending_up,
-      };
+    'dumbbellWeightChange' => AppIcons.fitnessCenter,
+    'absSettings' => Icons.star_outline,
+    'ignoreOneKg' => Icons.visibility_off_outlined,
+    _ => Icons.trending_up,
+  };
 
   SurfaceTone _tone(String type) => switch (type) {
-        'dumbbellWeightChange' => SurfaceTone.blue,
-        'absSettings' => SurfaceTone.lime,
-        'ignoreOneKg' => SurfaceTone.violet,
-        _ => SurfaceTone.mint,
-      };
+    'dumbbellWeightChange' => SurfaceTone.blue,
+    'absSettings' => SurfaceTone.lime,
+    'ignoreOneKg' => SurfaceTone.violet,
+    _ => SurfaceTone.mint,
+  };
 
   Future<void> _persist(AppRepository repo, List<AutomationConfig> list) async {
     await repo.saveAutomations(list);
@@ -97,7 +97,9 @@ class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Choose a rule type for your workouts',
-                  style: AppTypography.bodyMedium.copyWith(color: AppColors.gray),
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: AppColors.gray,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 _AddOption(
@@ -105,7 +107,10 @@ class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
                   title: 'Auto Weight Increase',
                   subtitle: 'Adds weight after sets × reps targets',
                   onTap: () async {
-                    await _persist(repo, [...repo.automations, AutomationConfig()]);
+                    await _persist(repo, [
+                      ...repo.automations,
+                      AutomationConfig(),
+                    ]);
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
                 ),
@@ -215,7 +220,10 @@ class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
         );
       }
     }
-    return exercises.where((e) => !covered.contains(e.id)).map((e) => e.id).toSet();
+    return exercises
+        .where((e) => !covered.contains(e.id))
+        .map((e) => e.id)
+        .toSet();
   }
 
   bool _syncRemainingIds(
@@ -226,7 +234,8 @@ class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
     var changed = false;
     for (var i = 0; i < list.length; i++) {
       final a = list[i];
-      if (normalizeAutomationScope(a.selectedScope) != kScopeRemainingExercises ||
+      if (normalizeAutomationScope(a.selectedScope) !=
+              kScopeRemainingExercises ||
           !a.isEnabled) {
         continue;
       }
@@ -275,9 +284,7 @@ class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
                 Expanded(
                   child: Text(
                     'Workout Logic',
-                    style: AppTypography.headlineLarge.copyWith(
-                      fontSize: 22,
-                    ),
+                    style: AppTypography.headlineLarge.copyWith(fontSize: 22),
                   ),
                 ),
                 Material(
@@ -338,7 +345,9 @@ class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
                         exercises: repo.exercises,
                         weightUnit: repo.weightUnit,
                         onChanged: () async {
-                          if (normalizeAutomationScope(a.selectedScope) == kScopeRemainingExercises && a.isEnabled) {
+                          if (normalizeAutomationScope(a.selectedScope) ==
+                                  kScopeRemainingExercises &&
+                              a.isEnabled) {
                             a.selectedExerciseIds = _remainingExerciseIds(
                               list,
                               i,
@@ -348,7 +357,8 @@ class _WorkoutLogicScreenState extends State<WorkoutLogicScreen> {
                           }
                           for (var j = 0; j < list.length; j++) {
                             final other = list[j];
-                            if (normalizeAutomationScope(other.selectedScope) == kScopeRemainingExercises &&
+                            if (normalizeAutomationScope(other.selectedScope) ==
+                                    kScopeRemainingExercises &&
                                 other.isEnabled) {
                               other.selectedExerciseIds = _remainingExerciseIds(
                                 list,
@@ -532,7 +542,8 @@ class _AutomationCardState extends State<_AutomationCard> {
   AutomationConfig get a => widget.automation;
 
   List<String> get _scopeChoices {
-    if (a.automationType == 'ignoreOneKg' || a.automationType == 'absSettings') {
+    if (a.automationType == 'ignoreOneKg' ||
+        a.automationType == 'absSettings') {
       return const [kScopeFullWorkout, kScopeSelectedExercises];
     }
     return _kScopeOptions;
@@ -627,18 +638,22 @@ class _AutomationCardState extends State<_AutomationCard> {
                   onChanged: (scope) {
                     setState(() {
                       a.selectedScope = scope;
-                      if (scope != kScopeSelectedExercises && scope != kScopeRemainingExercises) {
+                      if (scope != kScopeSelectedExercises &&
+                          scope != kScopeRemainingExercises) {
                         a.selectedExerciseIds = {};
                       }
                     });
                     widget.onChanged();
                   },
                 ),
-                if (normalizeAutomationScope(a.selectedScope) == kScopeSelectedExercises ||
-                    normalizeAutomationScope(a.selectedScope) == kScopeRemainingExercises) ...[
+                if (normalizeAutomationScope(a.selectedScope) ==
+                        kScopeSelectedExercises ||
+                    normalizeAutomationScope(a.selectedScope) ==
+                        kScopeRemainingExercises) ...[
                   const SizedBox(height: 14),
                   _SectionLabel(
-                    normalizeAutomationScope(a.selectedScope) == kScopeRemainingExercises
+                    normalizeAutomationScope(a.selectedScope) ==
+                            kScopeRemainingExercises
                         ? 'Remaining · ${a.selectedExerciseIds.length}'
                         : 'Exercises · ${a.selectedExerciseIds.length}',
                   ),
@@ -646,7 +661,9 @@ class _AutomationCardState extends State<_AutomationCard> {
                   _ExercisePicker(
                     exercises: widget.exercises,
                     selected: a.selectedExerciseIds,
-                    readOnly: normalizeAutomationScope(a.selectedScope) == kScopeRemainingExercises,
+                    readOnly:
+                        normalizeAutomationScope(a.selectedScope) ==
+                        kScopeRemainingExercises,
                     onToggle: (id) {
                       setState(() {
                         if (a.selectedExerciseIds.contains(id)) {
@@ -814,8 +831,7 @@ class _ScopeDropdown extends StatelessWidget {
                   o,
                   style: TextStyle(
                     color: o == value ? AppColors.yellow : AppColors.white,
-                    fontWeight:
-                        o == value ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: o == value ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ),
@@ -852,7 +868,7 @@ class _ExercisePicker extends StatelessWidget {
       final aSel = selected.contains(a.id) ? 0 : 1;
       final bSel = selected.contains(b.id) ? 0 : 1;
       if (aSel != bSel) return aSel - bSel;
-      return a.name.compareTo(b.name);
+      return Exercise.compareByMuscleThenName(a, b);
     });
 
     return Container(
@@ -892,10 +908,10 @@ class _ExercisePicker extends StatelessWidget {
                       fontWeight: checked ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
-                  subtitle: e.muscleGroup == null
+                  subtitle: e.muscleLabel == null
                       ? null
                       : Text(
-                          e.muscleGroup!,
+                          e.muscleLabel!,
                           style: AppTypography.bodyMedium.copyWith(
                             color: AppColors.gray,
                             fontSize: 11,
@@ -957,8 +973,10 @@ class _NumField extends StatelessWidget {
               color: AppColors.yellow,
               fontWeight: FontWeight.w600,
             ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 14,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: AppColors.outline),

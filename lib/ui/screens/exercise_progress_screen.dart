@@ -25,9 +25,7 @@ class ExerciseProgressScreen extends StatelessWidget {
     final unit = repo.weightUnit;
     final best = sessions.isEmpty
         ? null
-        : sessions
-            .map((p) => p.topWeight)
-            .reduce((a, b) => a > b ? a : b);
+        : sessions.map((p) => p.topWeight).reduce((a, b) => a > b ? a : b);
     final last = sessions.isEmpty ? null : sessions.last;
 
     return GradientScaffold(
@@ -54,7 +52,9 @@ class ExerciseProgressScreen extends StatelessWidget {
                         exercise?.name ?? 'Exercise',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.headlineLarge.copyWith(fontSize: 22),
+                        style: AppTypography.headlineLarge.copyWith(
+                          fontSize: 22,
+                        ),
                       ),
                       if (_muscleLabel(exercise) != null)
                         Text(
@@ -200,8 +200,4 @@ String _formatDate(String raw) {
   return DateFormat.yMMMd().format(parsed);
 }
 
-String? _muscleLabel(Exercise? exercise) {
-  final primary = exercise?.muscleGroup?.trim();
-  if (primary == null || primary.isEmpty) return null;
-  return primary;
-}
+String? _muscleLabel(Exercise? exercise) => exercise?.muscleLabel;

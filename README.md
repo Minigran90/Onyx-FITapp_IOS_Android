@@ -4,6 +4,10 @@ Cross-platform Flutter port of the Onyx Android fitness app.
 
 **Local-only.** No Firebase, no cloud sync, no FITpin / Bluetooth.
 
+## Download
+
+Android APK is on GitHub Releases as `Onyx-FIT-1.0.apk`. On a phone, open the release page, download the APK, allow install from this source, then open the file.
+
 ## Run
 
 ```bash

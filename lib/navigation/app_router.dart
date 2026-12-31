@@ -26,7 +26,7 @@ import '../ui/screens/workout_templates_screen.dart';
 import '../ui/screens/workouts_list_screen.dart';
 import 'slide_transitions.dart';
 
-GoRouter createAppRouter(AppRepository repo) {
+GoRouter createAppRouter() {
   String start() {
     // Always open Welcome (splash UI) first; it routes onward after a short delay.
     return '/welcome_screen';
@@ -37,7 +37,6 @@ GoRouter createAppRouter(AppRepository repo) {
 
   return GoRouter(
     initialLocation: start(),
-    refreshListenable: repo,
     routes: [
       GoRoute(
         path: '/welcome_screen',

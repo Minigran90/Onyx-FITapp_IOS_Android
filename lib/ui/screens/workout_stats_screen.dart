@@ -38,7 +38,13 @@ class WorkoutStatsScreen extends StatelessWidget {
     var totalSets = 0;
     var completedSets = 0;
     if (workout != null) {
-      for (final eid in workout.exerciseIds) {
+      final ids = entry != null
+          ? [
+              for (final eid in workout.exerciseIds)
+                if (entry.exerciseSets.containsKey(eid)) eid,
+            ]
+          : workout.exerciseIds;
+      for (final eid in ids) {
         final sets = entry?.exerciseSets[eid] ??
             workout.exerciseSets[eid] ??
             const [];

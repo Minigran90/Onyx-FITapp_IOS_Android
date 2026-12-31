@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/app_repository.dart';
 import '../../models/exercise.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_typography.dart';
 import '../components/gradient_scaffold.dart';
 import '../components/muscle_group_image.dart';
 import '../utils/muscle_assets.dart';
@@ -24,15 +25,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
     if (_filterGroup != null) {
       list.retainWhere((e) => e.muscleGroup == _filterGroup);
     }
-    list.sort((a, b) {
-      final am = (a.muscleGroup ?? '').trim().toLowerCase();
-      final bm = (b.muscleGroup ?? '').trim().toLowerCase();
-      final ak = am.isEmpty ? '~zzz' : am;
-      final bk = bm.isEmpty ? '~zzz' : bm;
-      final c = ak.compareTo(bk);
-      if (c != 0) return c;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
+    list.sort(Exercise.compareByMuscleThenName);
     return list;
   }
 
@@ -52,7 +45,10 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                   children: [
                     IconButton(
                       onPressed: () => context.pop(),
-                      icon: const Icon(Icons.arrow_back, color: AppColors.white),
+                      icon: const Icon(
+                        Icons.arrow_back,
+                        color: AppColors.white,
+                      ),
                     ),
                     const Expanded(
                       child: Text(
@@ -107,7 +103,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                           final e = list[i];
                           return SurfaceCard(
                             padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                            onTap: () => _showPreview(context, e),
+                            onTap: () => _editSheet(context, existing: e),
                             child: Row(
                               children: [
                                 MuscleGroupImage(exercise: e, size: 50),
@@ -125,10 +121,9 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
-                                      if (e.muscleGroup != null &&
-                                          e.muscleGroup!.trim().isNotEmpty)
+                                      if (e.muscleLabel != null)
                                         Text(
-                                          e.muscleGroup!,
+                                          e.muscleLabel!,
                                           style: const TextStyle(
                                             color: AppColors.yellow,
                                             fontSize: 14,
@@ -164,233 +159,196 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
     );
   }
 
-  Future<void> _showPreview(BuildContext context, Exercise exercise) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  MuscleGroupImage(exercise: exercise, size: 56),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          exercise.name,
-                          style: const TextStyle(
-                            color: AppColors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (exercise.muscleGroup != null)
-                          Text(
-                            exercise.muscleGroup!,
-                            style: const TextStyle(color: AppColors.yellow),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (exercise.secondaryMuscleGroup != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Secondary: ${exercise.secondaryMuscleGroup}',
-                  style: const TextStyle(color: AppColors.gray),
-                ),
-              ],
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    context.push('/exercise_progress/${exercise.id}');
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.surfaceElevated,
-                    foregroundColor: AppColors.yellow,
-                  ),
-                  child: const Text('Progress'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        await context
-                            .read<AppRepository>()
-                            .deleteExercise(exercise.id);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.red,
-                        side: const BorderSide(color: AppColors.red),
-                      ),
-                      child: const Text('Delete'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _editSheet(context, existing: exercise);
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.yellow,
-                        foregroundColor: AppColors.black,
-                      ),
-                      child: const Text('Edit'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _editSheet(BuildContext context, {Exercise? existing}) async {
-    final name = TextEditingController(text: existing?.name ?? '');
-    String? muscle = existing?.muscleGroup;
-    String? secondary = existing?.secondaryMuscleGroup;
-
-    List<String> secondaryFor(String? primary) {
-      switch (primary) {
-        case 'Back':
-          return ['Upper back', 'Lower back'];
-        case 'Chest':
-          return ['Chest'];
-        case 'Arms':
-          return ['Biceps', 'Triceps', 'Forearms', 'Shoulders'];
-        case 'Trapezius':
-          return ['Trapezius'];
-        case 'Legs':
-          return ['Quads', 'Hamstrings', 'Calves', 'Glutes'];
-        case 'Abs':
-          return ['Abs'];
-        default:
-          return const [
-            'Upper back',
-            'Lower back',
-            'Chest',
-            'Abs',
-            'Biceps',
-            'Triceps',
-            'Forearms',
-            'Shoulders',
-            'Trapezius',
-            'Glutes',
-            'Hamstrings',
-            'Calves',
-            'Quads',
-          ];
-      }
-    }
-
-    await showModalBottomSheet<void>(
+  Future<void> _editSheet(BuildContext context, {Exercise? existing}) {
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.surfaceElevated,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setLocal) {
-            final secondaries = secondaryFor(muscle);
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                20,
-                24,
-                24 + MediaQuery.viewInsetsOf(ctx).bottom,
+      builder: (ctx) => _ExerciseEditSheet(existing: existing),
+    );
+  }
+}
+
+class _ExerciseEditSheet extends StatefulWidget {
+  const _ExerciseEditSheet({this.existing});
+
+  final Exercise? existing;
+
+  @override
+  State<_ExerciseEditSheet> createState() => _ExerciseEditSheetState();
+}
+
+class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
+  late final TextEditingController _name;
+  late String? _muscle;
+  late String? _secondary;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.existing?.name ?? '');
+    _muscle = widget.existing?.muscleGroup;
+    _secondary = widget.existing?.secondaryMuscleGroup;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  List<String> _secondaryFor(String? primary) {
+    switch (primary) {
+      case 'Back':
+        return ['Upper back', 'Lower back'];
+      case 'Chest':
+        return ['Chest'];
+      case 'Arms':
+        return ['Biceps', 'Triceps', 'Forearms', 'Shoulders'];
+      case 'Trapezius':
+        return ['Trapezius'];
+      case 'Legs':
+        return ['Quads', 'Hamstrings', 'Calves', 'Glutes'];
+      case 'Abs':
+        return ['Abs'];
+      default:
+        return const [
+          'Upper back',
+          'Lower back',
+          'Chest',
+          'Abs',
+          'Biceps',
+          'Triceps',
+          'Forearms',
+          'Shoulders',
+          'Trapezius',
+          'Glutes',
+          'Hamstrings',
+          'Calves',
+          'Quads',
+        ];
+    }
+  }
+
+  Future<void> _save() async {
+    if (_name.text.trim().isEmpty) return;
+    final existing = widget.existing;
+    final ex = Exercise(
+      id: existing?.id,
+      name: _name.text.trim(),
+      sets: existing?.sets ?? 0,
+      reps: existing?.reps ?? 0,
+      muscleGroup: _muscle,
+      secondaryMuscleGroup: _secondary,
+      restSeconds: existing?.restSeconds,
+    );
+    await context.read<AppRepository>().saveExercise(ex);
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final existing = widget.existing;
+    if (existing == null) return;
+    final repo = context.read<AppRepository>();
+    Navigator.pop(context);
+    await repo.deleteExercise(existing.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final existing = widget.existing;
+    final secondaries = _secondaryFor(_muscle);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.gray.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(height: 16),
+              Text(
+                existing == null ? 'Add Exercise' : 'Edit Exercise',
+                style: AppTypography.titleLarge,
+              ),
+              const SizedBox(height: 16),
+              _SheetGroup(
+                children: [
+                  _SheetField(
+                    controller: _name,
+                    label: 'Name',
+                    hint: 'Exercise name',
+                  ),
+                  const _SheetDivider(),
+                  _DropdownField(
+                    label: 'Muscle Group',
+                    value: _muscle,
+                    placeholder: 'Select muscle group',
+                    options: MuscleAssets.primaryGroups,
+                    onSelect: (v) => setState(() {
+                      _muscle = v;
+                      final opts = _secondaryFor(v);
+                      _secondary = opts.length == 1 ? opts.first : null;
+                    }),
+                  ),
+                  const _SheetDivider(),
+                  _DropdownField(
+                    label: 'Secondary Muscle Group',
+                    value: _secondary,
+                    placeholder: 'Select secondary group',
+                    options: secondaries,
+                    onSelect: (v) => setState(() => _secondary = v),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ListenableBuilder(
+                listenable: _name,
+                builder: (_, _) {
+                  final canSave = _name.text.trim().isNotEmpty;
+                  return BigActionButton(
+                    text: 'Save',
+                    textSize: 18,
+                    enabled: canSave,
+                    onPressed: canSave ? _save : null,
+                  );
+                },
+              ),
+              if (existing != null) ...[
+                const SizedBox(height: 12),
+                _SheetGroup(
+                  borderColor: AppColors.red.withValues(alpha: 0.35),
                   children: [
-                    Text(
-                      existing == null ? 'Add Exercise' : 'Edit Exercise',
-                      style: const TextStyle(
-                        color: AppColors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _SheetField(
-                      controller: name,
-                      hint: 'Name',
-                    ),
-                    const SizedBox(height: 12),
-                    _DropdownField(
-                      label: muscle ?? 'Muscle Group',
-                      options: MuscleAssets.primaryGroups,
-                      onSelect: (v) => setLocal(() {
-                        muscle = v;
-                        final opts = secondaryFor(v);
-                        secondary = opts.length == 1 ? opts.first : null;
-                      }),
-                    ),
-                    const SizedBox(height: 12),
-                    _DropdownField(
-                      label: secondary ?? 'Secondary Muscle Group',
-                      options: secondaries,
-                      onSelect: (v) => setLocal(() => secondary = v),
-                    ),
-                    const SizedBox(height: 24),
-                    BigActionButton(
-                      text: 'Save',
-                      textSize: 18,
-                      onPressed: () async {
-                        if (name.text.trim().isEmpty) return;
-                        final ex = Exercise(
-                          id: existing?.id,
-                          name: name.text.trim(),
-                          sets: existing?.sets ?? 0,
-                          reps: existing?.reps ?? 0,
-                          muscleGroup: muscle,
-                          secondaryMuscleGroup: secondary,
-                          restSeconds: existing?.restSeconds,
-                        );
-                        await context.read<AppRepository>().saveExercise(ex);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(color: AppColors.gray),
-                      ),
+                    _SheetAction(
+                      label: 'Delete',
+                      color: AppColors.red,
+                      onTap: _delete,
                     ),
                   ],
                 ),
-              ),
-            );
-          },
-        );
-      },
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -427,31 +385,110 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _SheetField extends StatelessWidget {
-  const _SheetField({required this.controller, required this.hint});
+class _SheetGroup extends StatelessWidget {
+  const _SheetGroup({
+    required this.children,
+    this.borderColor = AppColors.outline,
+  });
 
-  final TextEditingController controller;
-  final String hint;
+  final List<Widget> children;
+  final Color borderColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.black,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
       ),
-      alignment: Alignment.centerLeft,
-      child: TextField(
-        controller: controller,
-        style: const TextStyle(color: AppColors.white),
-        cursorColor: AppColors.white,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: hint,
-          hintStyle: const TextStyle(color: AppColors.gray),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+  }
+}
+
+class _SheetDivider extends StatelessWidget {
+  const _SheetDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      color: AppColors.outline.withValues(alpha: 0.55),
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0x00000000),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          width: double.infinity,
+          child: Center(
+            child: Text(
+              label,
+              style: AppTypography.bodyLarge.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _SheetField extends StatelessWidget {
+  const _SheetField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppTypography.bodyMedium.copyWith(fontSize: 12)),
+          TextField(
+            controller: controller,
+            style: const TextStyle(color: AppColors.white, fontSize: 16),
+            cursorColor: AppColors.white,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              hintText: hint,
+              hintStyle: const TextStyle(color: AppColors.gray, fontSize: 16),
+              contentPadding: const EdgeInsets.only(top: 6),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -460,61 +497,140 @@ class _SheetField extends StatelessWidget {
 class _DropdownField extends StatelessWidget {
   const _DropdownField({
     required this.label,
+    required this.value,
+    required this.placeholder,
     required this.options,
     required this.onSelect,
   });
 
   final String label;
+  final String? value;
+  final String placeholder;
   final List<String> options;
   final ValueChanged<String> onSelect;
 
   @override
   Widget build(BuildContext context) {
+    final hasValue = value != null && value!.isNotEmpty;
     return Material(
-      color: AppColors.black,
-      borderRadius: BorderRadius.circular(12),
+      color: const Color(0x00000000),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: () async {
           final picked = await showModalBottomSheet<String>(
             context: context,
-            backgroundColor: AppColors.surface,
+            backgroundColor: AppColors.surfaceElevated,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
             builder: (ctx) => SafeArea(
-              child: ListView(
-                shrinkWrap: true,
-                children: options
-                    .map(
-                      (o) => ListTile(
-                        title: Text(
-                          o,
-                          style: const TextStyle(color: AppColors.white),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.gray.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(99),
                         ),
-                        onTap: () => Navigator.pop(ctx, o),
                       ),
-                    )
-                    .toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(label, style: AppTypography.titleLarge),
+                    const SizedBox(height: 16),
+                    _SheetGroup(
+                      children: [
+                        for (var i = 0; i < options.length; i++) ...[
+                          _PickerRow(
+                            label: options[i],
+                            selected: options[i] == value,
+                            onTap: () => Navigator.pop(ctx, options[i]),
+                          ),
+                          if (i < options.length - 1) const _SheetDivider(),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );
           if (picked != null) onSelect(picked);
         },
-        child: Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: options.contains(label)
-                        ? AppColors.white
-                        : AppColors.gray,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTypography.bodyMedium.copyWith(fontSize: 12),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      hasValue ? value! : placeholder,
+                      style: TextStyle(
+                        color: hasValue ? AppColors.white : AppColors.gray,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const Icon(Icons.expand_more, color: AppColors.gray),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerRow extends StatelessWidget {
+  const _PickerRow({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0x00000000),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTypography.bodyLarge.copyWith(
+                      color: selected ? AppColors.yellow : AppColors.white,
+                      fontWeight: selected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  const Icon(Icons.check, color: AppColors.yellow, size: 20),
+              ],
+            ),
           ),
         ),
       ),
