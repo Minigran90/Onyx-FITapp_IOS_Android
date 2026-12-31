@@ -46,3 +46,21 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local tooling, backups, and signing secrets
+.agents/
+.vscode/
+graphify-out/
+release-artifacts/
+tmp_*
+tmp_*/
+tool/device_backup_*/
+tool/migration_backup/
+tools/muscle_backup_*/
+__pycache__/
+*.jks
+*.keystore
+android/key.properties
+devtools_options.yaml
+skills-lock.json
+

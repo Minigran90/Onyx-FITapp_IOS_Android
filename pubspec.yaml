@@ -1,5 +1,5 @@
 name: onyx_fitapp
-description: Onyx FIT — Flutter port (local-only, no Firebase / FITpin).
+description: Onyx FIT — local-only gym tracker.
 publish_to: "none"
 version: 1.0.0+1
 

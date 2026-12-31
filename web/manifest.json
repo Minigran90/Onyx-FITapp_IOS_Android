@@ -1,11 +1,11 @@
 {
-    "name": "onyx_fitapp",
-    "short_name": "onyx_fitapp",
+    "name": "Onyx FIT",
+    "short_name": "Onyx FIT",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#120A05",
+    "theme_color": "#120A05",
+    "description": "Local-only gym tracker.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
